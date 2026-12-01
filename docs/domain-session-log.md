@@ -1,6 +1,8 @@
 # Session log and deterministic replay
 
-**Status:** this document states the session-log contract of interface 1.2.0. Recording, replay, the digest and the session serializer are not implemented yet (task 14). Until then their functions throw `NotImplementedError`.
+**Status:** recording, replay, the digest and the session serializer are implemented (task 14, interface 1.2.0) and tested by Properties 18, 19, 20, 23 and 28 and `src/domain/__tests__/session.test.ts`.
+
+**Limit:** the initial deck carries no digest. Replay validates it, and a change to it normally shows up as a digest mismatch at the first action that depends on it. A change that no action depends on (for example on a card the first action removes), or any change in a log with no actions, is not detected.
 
 Interface version 1.2.0. A session log records the actions that took a deck from its initial state to its current state. Replaying the log with the same pure functions gives the same states.
 
