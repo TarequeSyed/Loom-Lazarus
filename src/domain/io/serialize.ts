@@ -12,6 +12,11 @@ export interface ImportedDeck {
   readonly meta: {
     readonly sourceSchemaVersion: number;
     readonly migrations: readonly string[];
+    /**
+     * True when the imported Deck is currently approved. An imported approval is NOT evidence of review in this
+     * session: the UI labels it and offers a fresh review, and execution re-validates regardless (Req 7.18, 8.19).
+     */
+    readonly approvalImported: boolean;
   };
 }
 

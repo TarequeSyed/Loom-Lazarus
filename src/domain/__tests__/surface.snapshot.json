@@ -199,7 +199,7 @@
     {
       "name": "ImportedDeck",
       "kind": "type",
-      "declaration": "export interface ImportedDeck { readonly deck: Deck; readonly weftColourLayer?: WeftColourLayer; readonly meta: { readonly sourceSchemaVersion: number; readonly migrations: readonly string[]; }; }"
+      "declaration": "export interface ImportedDeck { readonly deck: Deck; readonly weftColourLayer?: WeftColourLayer; readonly meta: { readonly sourceSchemaVersion: number; readonly migrations: readonly string[]; readonly approvalImported: boolean; }; }"
     },
     {
       "name": "InferenceEntry",
@@ -574,7 +574,7 @@
     {
       "name": "create",
       "kind": "value",
-      "declaration": "(deck: Deck, cfg: LoomConfiguration) => Result<SimulationState>"
+      "declaration": "(deck: Deck, cfg: LoomConfiguration) => Result<SimulationState, ReportedError>"
     },
     {
       "name": "createCard",
@@ -584,7 +584,7 @@
     {
       "name": "createDeck",
       "kind": "value",
-      "declaration": "(profile: MachineProfile, cards: readonly Card[], actionId: string) => Result<Deck>"
+      "declaration": "(profile: MachineProfile, cards: readonly Card[], actionId: string) => Result<Deck, ReportedError>"
     },
     {
       "name": "createSession",
@@ -629,7 +629,7 @@
     {
       "name": "exportCardSvg",
       "kind": "value",
-      "declaration": "(card: Card, deck: Deck, o: SvgExportOptions) => Result<string>"
+      "declaration": "(card: Card, deck: Deck, o: SvgExportOptions) => Result<string, ReportedError>"
     },
     {
       "name": "exportDeckJson",
@@ -639,7 +639,7 @@
     {
       "name": "exportDeckSvg",
       "kind": "value",
-      "declaration": "(deck: Deck, o: SvgExportOptions) => Result<string>"
+      "declaration": "(deck: Deck, o: SvgExportOptions) => Result<string, ReportedError>"
     },
     {
       "name": "exportSessionLog",
@@ -699,7 +699,7 @@
     {
       "name": "insertCard",
       "kind": "value",
-      "declaration": "(deck: Deck, card: Card, at: number, actionId: string) => Result<Deck>"
+      "declaration": "(deck: Deck, card: Card, at: number, actionId: string) => Result<Deck, ReportedError>"
     },
     {
       "name": "latestLiveEntry",
@@ -729,7 +729,7 @@
     {
       "name": "passResult",
       "kind": "value",
-      "declaration": "(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex) => Result<FabricRow>"
+      "declaration": "(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex) => Result<FabricRow, ReportedError>"
     },
     {
       "name": "pause",
@@ -764,7 +764,7 @@
     {
       "name": "requestApproval",
       "kind": "value",
-      "declaration": "(deck: Deck, i: { actionId: string; policy?: AmbiguousAsDownPolicy | undefined; }) => Result<Deck>"
+      "declaration": "(deck: Deck, i: { actionId: string; policy?: AmbiguousAsDownPolicy | undefined; }) => Result<Deck, ReportedError>"
     },
     {
       "name": "reset",
@@ -784,7 +784,7 @@
     {
       "name": "runToEnd",
       "kind": "value",
-      "declaration": "(deck: Deck, cfg: LoomConfiguration) => Result<SimulationState>"
+      "declaration": "(deck: Deck, cfg: LoomConfiguration) => Result<SimulationState, ReportedError>"
     },
     {
       "name": "seek",

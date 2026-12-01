@@ -496,7 +496,7 @@ export function fabricToCells(buf: FabricBuffer): readonly (readonly FabricCell[
 
 export function decodeCard(deck: Deck, cardIndex: number): Result<readonly Bit[]>;
 // CARD_INDEX_OUT_OF_RANGE (cardIndex not an integer in [0, card count - 1]), then UNRESOLVED_CELL (Req 12.11)
-export function passResult(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex): Result<FabricRow>;
+export function passResult(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex): Result<FabricRow, ReportedError>;  // validateDeck first (INVALID_DECK, Req 8.19)
 // preconditions as below, then SEEK_OUT_OF_RANGE (passIndex not an integer in [0, passCount - 1])
 export function fabricCoordinate(readIndex: ReadIndex, threadOffset: number, passIndex: PassIndex,
   cfg: LoomConfiguration, profile: MachineProfile): Result<FabricCoordinate>;
@@ -523,13 +523,13 @@ export interface SimulationState {
   readonly fabric: FabricBuffer;
   readonly disclaimer: typeof SIMULATION_DISCLAIMER;
 }
-export function create(deck: Deck, cfg: LoomConfiguration): Result<SimulationState>;
+export function create(deck: Deck, cfg: LoomConfiguration): Result<SimulationState, ReportedError>;  // validateDeck before DECK_NOT_APPROVED (Req 8.19)
 export function step(s: SimulationState): Result<SimulationState>;       // PAUSED | ALREADY_COMPLETE
 export function pause(s: SimulationState): SimulationState;
 export function resume(s: SimulationState): SimulationState;
 export function seek(s: SimulationState, passIndex: number): Result<SimulationState>; // SEEK_OUT_OF_RANGE
 export function reset(s: SimulationState): SimulationState;
-export function runToEnd(deck: Deck, cfg: LoomConfiguration): Result<SimulationState>;
+export function runToEnd(deck: Deck, cfg: LoomConfiguration): Result<SimulationState, ReportedError>;
 ```
 
 Rules:
@@ -568,16 +568,16 @@ export function withdrawInference(deck: Deck, i: WithdrawalInput): Result<Deck>;
 export function latestLiveEntry(cell: Cell): UserEditEntry | InferenceEntry | undefined;
 
 // deck.ts
-export function createDeck(profile: MachineProfile, cards: readonly Card[], actionId: ActionId): Result<Deck>;
+export function createDeck(profile: MachineProfile, cards: readonly Card[], actionId: ActionId): Result<Deck, ReportedError>;
 export function reorderCards(deck: Deck, order: readonly string[], actionId: ActionId): Result<Deck>;
-export function insertCard(deck: Deck, card: Card, at: number, actionId: ActionId): Result<Deck>;
+export function insertCard(deck: Deck, card: Card, at: number, actionId: ActionId): Result<Deck, ReportedError>;
 export function removeCard(deck: Deck, cardId: string, actionId: ActionId): Result<Deck>;
 export function duplicateCard(deck: Deck, cardId: string, newCardId: string, actionId: ActionId): Result<Deck>;
 export function getCellByCardAndIndex(deck: Deck, cardId: string, readIndex: number): Result<Cell>;
 
 // approval.ts
 export interface AmbiguousAsDownPolicy { readonly ambiguousAs: "down"; readonly note: string }
-export function requestApproval(deck: Deck, i: { actionId: ActionId; policy?: AmbiguousAsDownPolicy }): Result<Deck>;
+export function requestApproval(deck: Deck, i: { actionId: ActionId; policy?: AmbiguousAsDownPolicy }): Result<Deck, ReportedError>;
 export function revokeApproval(deck: Deck, i: { actionId: ActionId }): Result<Deck>;
 ```
 
@@ -590,7 +590,8 @@ Behaviour:
 - **Structure operations** (reorder, insert, remove, duplicate) return a new Deck, keep each surviving cell byte for byte (provenance, evidence, confidence including `null`, history), and append an `unapproved` record (cause `structure`) with the supplied `actionId`. Check orders, first failure returned:
   - `reorderCards`: `DUPLICATE_ACTION_ID`, `INVALID_REORDER` (unknown or repeated `cardId`, or not a permutation).
   - `insertCard`: `DUPLICATE_ACTION_ID`, `CARD_INDEX_OUT_OF_RANGE` (`at` not an integer in `[0, card count]`, Req 6.14), `CELL_COUNT_MISMATCH` (the card's cell count differs from the Deck's `readableCount`; a `Card` carries no profile, so no `INVALID_FORMAT` case exists), `DUPLICATE_CARD_ID`, `INVALID_EDIT_HISTORY` (any cell of the supplied card has a non-empty `history`, Req 6.13), `DECK_SIZE_OUT_OF_RANGE` (result above 10,000 cards).
-  - `removeCard`: `DUPLICATE_ACTION_ID`, `UNKNOWN_CARD`, `DECK_SIZE_OUT_OF_RANGE` (removing the last card).
+  - `removeCard`: `DUPLICATE_ACTION_ID`, `UNKNOWN_CARD`, `INVALID_EDIT_HISTORY` (the card has a cell with non-empty history: removing its entries would break the contiguous entry sequence, Req 6.16), `DECK_SIZE_OUT_OF_RANGE` (removing the last card).
+  - `createDeck` and `insertCard` then run `validateDeck` on the Deck they would return and return `INVALID_DECK` with the report on failure (Req 6.17), so a hand-built Card that `createCard` would refuse cannot enter a Deck. Their earlier codes are returned in the one-violation `ReportedError` form (Req 12.14).
   - `duplicateCard`: `DUPLICATE_ACTION_ID`, `UNKNOWN_CARD`, `DUPLICATE_CARD_ID` (`newCardId` exists), `INVALID_EDIT_HISTORY` (the source card has any cell with a non-empty `history`, Req 6.13), `DECK_SIZE_OUT_OF_RANGE`.
 
   Insert and duplicate reject Cards with history because copying entries would repeat Action_Ids and Sequence_Numbers, which must be unique deck-wide (Req 6.5). A Card with no history is inserted or duplicated with every field kept, so the "byte for byte" preservation above holds for it.
@@ -626,8 +627,10 @@ The wrapper error for a Deck is `INVALID_DECK` with the report (`ReportedError`)
 export function exportDeckJson(deck: Deck, extras?: { weftColourLayer?: WeftColourLayer }): Result<string, ReportedError>;
 // Order: INVALID_DECK (validateDeck report, Req 12.9), INVALID_COLOUR_LAYER, INVALID_FORMAT (colour layer of another shape)
 export function importDeckJson(text: string): Result<ImportedDeck, ReportedError>;
+// meta.approvalImported (Req 7.18): true when the imported Deck is currently approved. An imported approval is not evidence of review in this session;
+// the UI labels it and offers a fresh review. Execution re-validates regardless (Req 8.19).
 export interface ImportedDeck { readonly deck: Deck; readonly weftColourLayer?: WeftColourLayer;
-  readonly meta: { readonly sourceSchemaVersion: number; readonly migrations: readonly string[] } }
+  readonly meta: { readonly sourceSchemaVersion: number; readonly migrations: readonly string[]; readonly approvalImported: boolean } }
 ```
 
 **Deck file schema** (key order below is the stable output order):
@@ -843,8 +846,8 @@ export function bitmapToDeck(bitmap: Bitmap, profile: MachineProfile,
 
 ```ts
 export interface SvgExportOptions { readonly scale: number; readonly unit: "px" | "mm"; readonly profile: MachineProfile }
-export function exportCardSvg(card: Card, deck: Deck, o: SvgExportOptions): Result<string>;
-export function exportDeckSvg(deck: Deck, o: SvgExportOptions): Result<string>;
+export function exportCardSvg(card: Card, deck: Deck, o: SvgExportOptions): Result<string, ReportedError>;  // validateDeck first (Req 11.12)
+export function exportDeckSvg(deck: Deck, o: SvgExportOptions): Result<string, ReportedError>;
 export const SVG_CAVEAT =
   "Not validated for physical laser cutting or any physical loom. Dimensions are unverified unless marked verified in the Machine_Profile.";
 ```
@@ -1233,7 +1236,9 @@ The G1 review resolutions add `DECK_SHAPE_MISMATCH` (two Decks with different pr
 | `undoEdit` | `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `NOTHING_TO_UNDO` |
 | `setInferred` | `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `DECK_APPROVED` (the Deck is approved; Req 5.40), `INFERENCE_CANNOT_BE_OBSERVED` / `INVALID_PROVENANCE` (inputs are disjoint, so their order is immaterial), `EVIDENCE_REQUIRED`, `EVIDENCE_TOO_LONG`, `PROBABILITY_OUT_OF_RANGE`, `OBSERVED_CELL_PROTECTED` (current view provenance is `observed`, including after an undone user edit), `INVALID_EDIT` |
 | `withdrawInference` | `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `INVALID_EDIT`, `NOTHING_TO_WITHDRAW` (Req 5.28) |
-| `createDeck`, `reorderCards`, `insertCard`, `removeCard`, `duplicateCard`, `requestApproval`, `revokeApproval` | orders in "Deck operations, edits and approval" |
+| `createDeck`, `reorderCards`, `insertCard`, `removeCard`, `duplicateCard`, `requestApproval`, `revokeApproval` | orders in "Deck operations, edits and approval"; `removeCard` adds `INVALID_EDIT_HISTORY` after `UNKNOWN_CARD`; `createDeck` and `insertCard` end with `INVALID_DECK` |
+| `requestApproval` | `DUPLICATE_ACTION_ID`, `EDIT_NOTE_REQUIRED` (empty or whitespace policy note), `EVIDENCE_TOO_LONG` (policy note over 1,000 characters), `UNRESOLVED_CELLS` (no policy), `DUPLICATE_ACTION_ID` (derived policy id), `INVALID_DECK` (the resulting approved Deck fails `validateDeck`) (Req 5.43, 5.44) |
+| `create`, `runToEnd`, `passResult` | `INVALID_DECK` (fresh `validateDeck`, Req 8.19) before the configuration and interpreter codes |
 | `getCell`, `decodeCard` | `UNKNOWN_CARD` / `CARD_INDEX_OUT_OF_RANGE` (`decodeCard` by card index), `READ_INDEX_OUT_OF_RANGE`, `UNRESOLVED_CELL` |
 | `warpCount`, `hookWarpIndices` | `INVALID_THREADS_PER_HOOK`, `HOOK_MAPPING_NOT_CONFIGURED`, `UNSUPPORTED_HOOK_MAPPING`, `MIRROR_NOT_CONFIGURED`, `UNSUPPORTED_MIRROR`, then `READ_INDEX_OUT_OF_RANGE` (`hookWarpIndices` only) |
 | `passResult`, `fabricCoordinate` | see "Interpreter and fabric" (`POSITION_OUT_OF_RANGE` for a thread offset, `SEEK_OUT_OF_RANGE` for a pass index) |
@@ -1246,7 +1251,7 @@ The G1 review resolutions add `DECK_SHAPE_MISMATCH` (two Decks with different pr
 | `importSessionLog` | the `replaySessionJson` order up to and including `UNKNOWN_FIELD` (`INPUT_TOO_LARGE`, `INVALID_JSON`, `INVALID_FORMAT`, `UNSUPPORTED_SCHEMA_VERSION`, `UNKNOWN_FIELD`), without applying actions, then `SESSION_TOO_LARGE`, `SESSION_TRUNCATED`, `SESSION_SEQUENCE_INVALID`, `INVALID_DECK` (with report), as in the replay algorithm (R2-3) |
 | `stateDigest` | never fails; the input is the canonical JSON of `{ deck, simulation? }` in digest form, including the writer's trailing `\n` (R2-4) |
 | `bitmapToDeck` | `BITMAP_WIDTH_UNSUPPORTED`, `BITMAP_HEIGHT_UNSUPPORTED`, `BITMAP_NOT_BINARY` (an empty bitmap reports height first) |
-| `exportCardSvg`, `exportDeckSvg` | `INVALID_EXPORT_OPTIONS`, `INVALID_FORMAT` (profile id), `PHYSICAL_DIMENSIONS_UNAVAILABLE`, `UNKNOWN_CARD` |
+| `exportCardSvg`, `exportDeckSvg` | `INVALID_DECK` (fresh `validateDeck`, Req 11.12), `INVALID_EXPORT_OPTIONS`, `INVALID_FORMAT` (profile id), `PHYSICAL_DIMENSIONS_UNAVAILABLE`, `UNKNOWN_CARD` |
 | `compareCells` | `INVALID_DECK`, `DECK_SHAPE_MISMATCH` |
 | `deriveDamagedDeck` | `INVALID_DECK`, then the `createCard` codes |
 
@@ -1532,3 +1537,15 @@ Source: task 6 property tests (Properties 8 and 26) and the matching record in `
 | `undoEdit` restored `approved` after later actions | Target approval rule in the `undoEdit` behaviour text: `approved` only when the edit is the latest entry and its `unapproved` record is the latest record |
 
 The restoration spec already rejects review actions on an approved deck with its own `DECK_APPROVED` code, so the domain now enforces the same rule. Its version check (domain interface at least 1.1.0) still holds.
+
+### Review 1.2.0 resolutions (interface version stays 1.2.0, not yet frozen)
+
+Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0.md` (independent Kiro Crew worker, verdict FAIL on B-1, B-2, B-3). Approved by the user on 2026-11-27, with the G-3 safeguard.
+
+| Finding | Design change |
+|----|----|
+| B-1 | `removeCard` returns `INVALID_EDIT_HISTORY` for a card with history (after `UNKNOWN_CARD`) |
+| B-2, G-2 | `requestApproval` checks the policy note (`EDIT_NOTE_REQUIRED`, `EVIDENCE_TOO_LONG`) and runs `validateDeck` before appending `approved` (`INVALID_DECK`) |
+| G-1 | `createDeck` and `insertCard` run `validateDeck` on their result (`INVALID_DECK`) |
+| G-3 | Imported approval is not evidence of review: `create`, `runToEnd`, `passResult`, `exportCardSvg` and `exportDeckSvg` run `validateDeck` before honouring approval; `ImportedDeck.meta.approvalImported` lets the UI label it. Cryptographic verification is deferred and documented |
+| Signatures | The eight functions above return `Result<T, ReportedError>` (Req 12.14). Pre-freeze correction, version stays 1.2.0 |

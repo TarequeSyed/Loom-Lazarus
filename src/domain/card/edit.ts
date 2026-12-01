@@ -53,7 +53,7 @@ function previousFieldsOf(view: EffectiveView): PreviousFields {
  * Record a human edit. `raw`, `initial`, Restoration_Confidence (including `null`) and Evidence are unchanged.
  * On an approved deck an `unapproved` record (cause `edit`, same actionId) is also appended.
  *
-+
+ * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
  * `EDIT_NOTE_REQUIRED` (empty note), `EVIDENCE_TOO_LONG` (note over 1,000 characters).
  */
 export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
@@ -92,7 +92,7 @@ export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
  * still the Deck's latest entry and its `unapproved` record is still the latest record; otherwise the Deck stays
  * `unapproved` (Req 5.14, 5.41). An undo of an edit made on an unapproved Deck leaves or makes it `unapproved`.
  *
-+
+ * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
  * `NOTHING_TO_UNDO` (the latest entry is not an un-reversed `user-edit`, including after an undo or a withdrawal).
  */
 export function undoEdit(
@@ -158,7 +158,8 @@ const PROVENANCES: readonly string[] = ["observed", "repeat-inferred", "symmetry
  * is written only by `requestApproval` with the ambiguous-as-down policy); `ambiguous` without a value is accepted.
  * `InferenceInput` has no `policyNote`, so this function never produces a Deck that `validateDeck` rejects for this.
  *
-+
+ * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
+ * `DECK_APPROVED` (the Deck is approved; an approval covers exactly the reviewed values, so revoke it first; Req 5.40),
  * `INFERENCE_CANNOT_BE_OBSERVED` (provenance `observed`) / `INVALID_PROVENANCE` (not one of the five values,
  * `user-edited`, or a value-rule violation above; these inputs are disjoint, so their order is immaterial),
  * `EVIDENCE_REQUIRED`, `EVIDENCE_TOO_LONG`, `PROBABILITY_OUT_OF_RANGE` (`null`, `undefined`,

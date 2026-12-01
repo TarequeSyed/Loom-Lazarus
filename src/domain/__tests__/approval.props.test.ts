@@ -1,5 +1,5 @@
 // Property 10: Approval is an append-only audit trail.
-// Validates: Requirements 5.2, 5.21, 5.22, 5.23, 5.24, 5.25, 5.42, 13.30
+// Validates: Requirements 5.2, 5.21, 5.22, 5.23, 5.24, 5.25, 5.42, 5.44, 13.30, 13.31
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { effectiveView } from "../card/card";
@@ -12,6 +12,16 @@ import type { Op } from "./generators/deck";
 import { deepFreeze } from "./helpers";
 import { SEED_P10 } from "./seeds";
 
+/** Every effective value and provenance of the Deck, as one comparable string. */
+function valuesOf(deck: Deck): string {
+  return JSON.stringify(
+    deck.cards.map((card) => [card.cardId, card.cells.map((cell) => {
+      const view = effectiveView(cell);
+      return [view.effectiveValue ?? null, view.provenance];
+    })]),
+  );
+}
+
 function unresolvedCount(deck: Deck): number {
   return deck.cards.reduce((n, card) => n + card.cells.filter((cell) => effectiveView(cell).effectiveValue === undefined).length, 0);
 }
@@ -23,6 +33,7 @@ describe("Property 10: approval audit trail", () => {
     fc.assert(
       fc.property(arbDeck, fc.array(arbOp({ withApproval: true }), { maxLength: 10 }), (deck, ops: Op[]) => {
         let current = deck;
+        let approvedValues: string | undefined = currentApproval(deck) === "approved" ? valuesOf(deck) : undefined;
         ops.forEach((op, n) => {
           deepFreeze(current);
           const result = applyOp(current, op, `p10-${n}`);
@@ -64,6 +75,10 @@ describe("Property 10: approval audit trail", () => {
           if (currentApproval(next) === "approved") {
             const valid = validateDeck(next);
             if (!valid.ok) throw new Error(JSON.stringify(valid.error.report.violations.slice(0, 3)));
+            const last = next.approvals[next.approvals.length - 1];
+            if (last?.cause === "approve" && last.actionId === `p10-${n}`) approvedValues = valuesOf(next);
+            // No value may change while a Deck stays approved (Req 5.42).
+            expect(valuesOf(next), "approved deck holds an unreviewed value").toBe(approvedValues);
           }
           current = next;
         });

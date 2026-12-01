@@ -11,7 +11,7 @@
 import { notImplemented } from "../_stub";
 import type { FabricCoordinate, PassIndex, ReadIndex } from "../brand";
 import type { MachineProfile } from "../profile/machineProfile";
-import type { Result } from "../result";
+import type { ReportedError, Result } from "../result";
 import type { Bit, Deck, LoomConfiguration } from "../types";
 import type { FabricBuffer, FabricCell, FabricRow } from "./types";
 
@@ -45,8 +45,9 @@ export function decodeCard(deck: Deck, cardIndex: number): Result<readonly Bit[]
  *
  * Errors, in the precondition order above, then `SEEK_OUT_OF_RANGE` (passIndex not an integer in
  * `[0, passCount - 1]`).
+ * Fresh validation (Req 8.19, 12.14): `INVALID_DECK` with the report is returned first, before any precondition below.
  */
-export function passResult(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex): Result<FabricRow> {
+export function passResult(deck: Deck, cfg: LoomConfiguration, passIndex: PassIndex): Result<FabricRow, ReportedError> {
   void deck;
   void cfg;
   void passIndex;

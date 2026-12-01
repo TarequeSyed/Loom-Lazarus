@@ -5,7 +5,7 @@
  */
 import { notImplemented } from "../_stub";
 import type { MachineProfile } from "../profile/machineProfile";
-import type { Result } from "../result";
+import type { ReportedError, Result } from "../result";
 import type { Card, Deck } from "../types";
 
 export interface SvgExportOptions {
@@ -24,8 +24,9 @@ export const SVG_CAVEAT =
  * `px` or `mm`), `INVALID_FORMAT` (`o.profile.profileId` differs from `deck.profile.profileId`),
  * `PHYSICAL_DIMENSIONS_UNAVAILABLE` (`mm` without `profile.physicalDimensions`), `UNKNOWN_CARD`
  * (the card is not in the deck).
+ * Fresh validation (Req 11.12, 12.14): `INVALID_DECK` with the report is returned first, before any code below.
  */
-export function exportCardSvg(card: Card, deck: Deck, o: SvgExportOptions): Result<string> {
+export function exportCardSvg(card: Card, deck: Deck, o: SvgExportOptions): Result<string, ReportedError> {
   void card;
   void deck;
   void o;
@@ -35,8 +36,9 @@ export function exportCardSvg(card: Card, deck: Deck, o: SvgExportOptions): Resu
 /**
  * Export every card of a deck. Follows the same profile rule as `exportCardSvg`. Errors, in check order:
  * `INVALID_EXPORT_OPTIONS`, `INVALID_FORMAT` (profile id), `PHYSICAL_DIMENSIONS_UNAVAILABLE`.
+ * Fresh validation (Req 11.12, 12.14): `INVALID_DECK` with the report is returned first, before any code below.
  */
-export function exportDeckSvg(deck: Deck, o: SvgExportOptions): Result<string> {
+export function exportDeckSvg(deck: Deck, o: SvgExportOptions): Result<string, ReportedError> {
   void deck;
   void o;
   return notImplemented("exportDeckSvg");

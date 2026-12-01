@@ -1,10 +1,11 @@
 // Property 11: Structure operations preserve cells and clear approval.
-// Validates: Requirements 6.7, 6.8 (and the history rule of 6.13 for duplicate)
+// Validates: Requirements 6.7, 6.8, 6.13, 6.16, 13.31
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createCard } from "../card/card";
 import { currentApproval } from "../deck/approval";
 import { duplicateCard, insertCard, removeCard, reorderCards } from "../deck/deck";
+import { validateDeck } from "../deck/validate";
 import type { Card, Deck } from "../types";
 import { arbDeck } from "./generators/deck";
 import { deepFreeze } from "./helpers";
@@ -61,11 +62,17 @@ describe("Property 11: structure operations", () => {
           }
           if (!result.ok) {
             expect(deck).toEqual(snapshot);
-            if (name === "remove") expect(result.error.code).toBe("DECK_SIZE_OUT_OF_RANGE");
+            if (name === "remove") {
+              const target = deck.cards[n % deck.cards.length] as Card;
+              const withHistory = target.cells.some((cell) => cell.history.length > 0);
+              expect(result.error.code).toBe(withHistory ? "INVALID_EDIT_HISTORY" : "DECK_SIZE_OUT_OF_RANGE");
+            }
             else if (name === "duplicate") expect(result.error.code).toBe("INVALID_EDIT_HISTORY");
             else throw new Error(`${name} refused with ${result.error.code}`);
             return;
           }
+          const valid = validateDeck(result.value);
+          if (!valid.ok) throw new Error(JSON.stringify(valid.error.report.violations.slice(0, 3)));
           expectStructureRecord(deck, result.value);
           expectSurvivorsUnchanged(deck, result.value);
           if (name === "duplicate") {

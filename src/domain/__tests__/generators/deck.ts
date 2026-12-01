@@ -184,8 +184,16 @@ export const arbApprovedDeck: fc.Arbitrary<Deck> = arbDeck.map((deck) => {
  * operations. Guarantees at least one `withdrawal` entry.
  */
 export const arbDeckWithWithdrawal: fc.Arbitrary<Deck> = fc
-  .tuple(arbFreshDeck, arbEvidence, arbConfidence, arbBit, fc.array(arbOp(), { maxLength: 10 }))
-  .map(([deck, evidence, confidence, value, ops]) => {
+  .tuple(arbFreshDeck, arbEvidence, arbConfidence, arbBit, fc.boolean(), fc.array(arbOp(), { maxLength: 10 }))
+  .map(([fresh, evidence, confidence, value, editFirst, ops]) => {
+    let deck = fresh;
+    if (editFirst) {
+      const edited = userEdit(deck, { cardId: "card-0", readIndex: 0, value: 1, editNote: "checked by hand", actionId: "forced-edit" });
+      if (!edited.ok) throw new Error(`generator: forced edit failed: ${edited.error.code}`);
+      const undone = undoEdit(edited.value, { cardId: "card-0", readIndex: 0, actionId: "forced-undo" });
+      if (!undone.ok) throw new Error(`generator: forced undo failed: ${undone.error.code}`);
+      deck = undone.value;
+    }
     const inferred = setInferred(deck, {
       cardId: "card-0",
       readIndex: 0,
@@ -358,6 +366,20 @@ export function corruptionsFor(deck: Deck): Corruption[] {
       code: "UNRESOLVED_CELL",
       apply: (d) =>
         mutate(d, (m) => void m.approvals.push({ actionId: "forged-approve", sequence: m.approvals.length + 1, state: "approved", cause: "approve" })),
+    });
+  }
+  const undos = deck.cards.flatMap((card, c) =>
+    card.cells.flatMap((cell, r) => cell.history.flatMap((entry, i) => (entry.kind === "undo" ? [{ c, r, i }] : []))),
+  );
+  const firstUndo = undos[0];
+  if (firstUndo !== undefined) {
+    const undoChange = (change: (u: Record<string, unknown>) => void) => (d: Deck) =>
+      mutate(d, (m) => change(m.cards[firstUndo.c]?.cells[firstUndo.r]?.history[firstUndo.i] as Record<string, unknown>));
+    list.push({ name: "undo reverses a missing id", code: "INVALID_EDIT_HISTORY", apply: undoChange((u) => void (u["reverses"] = "no-such-edit")) });
+    list.push({
+      name: "undo restores a different value",
+      code: "INVALID_EDIT_HISTORY",
+      apply: undoChange((u) => void (u["restoredProvenance"] = u["restoredProvenance"] === "ambiguous" ? "observed" : "ambiguous")),
     });
   }
   const withHistory = deck.cards.flatMap((card, c) => card.cells.flatMap((cell, r) => (cell.history.length > 0 ? [{ c, r }] : [])));

@@ -4,19 +4,21 @@
  * Replay is `replaySession` in `session/replay.ts`, not here.
  */
 import { notImplemented } from "../_stub";
-import type { Result } from "../result";
+import type { ReportedError, Result } from "../result";
 import type { Deck, LoomConfiguration } from "../types";
 import type { SimulationState } from "./types";
 
 /**
  * Snapshot the deck and return `passIndex` 0, status `ready`, no rows.
  *
- * Errors, in precondition order: `INVALID_FORMAT` (configuration shape or `profileId` mismatch),
+ * Errors, in precondition order (every error carries a report, Req 12.14): `INVALID_DECK` (fresh `validateDeck`;
+ * an imported or hand-built approval record never authorizes execution without it, Req 8.19),
+ * `INVALID_FORMAT` (configuration shape or `profileId` mismatch),
  * `INVALID_THREADS_PER_HOOK`, `HOOK_MAPPING_NOT_CONFIGURED`, `UNSUPPORTED_HOOK_MAPPING`,
  * `MIRROR_NOT_CONFIGURED`, `UNSUPPORTED_MIRROR`, then the interpreter order: `DECK_NOT_APPROVED`,
  * `UNRESOLVED_CELL`, `FABRIC_TOO_LARGE`, `COLOUR_LAYER_OUT_OF_RANGE`, `INVALID_COLOUR_LAYER`.
  */
-export function create(deck: Deck, cfg: LoomConfiguration): Result<SimulationState> {
+export function create(deck: Deck, cfg: LoomConfiguration): Result<SimulationState, ReportedError> {
   void deck;
   void cfg;
   return notImplemented("create");
@@ -61,7 +63,7 @@ export function reset(s: SimulationState): SimulationState {
  * `DECK_NOT_APPROVED`, `UNRESOLVED_CELL`, `FABRIC_TOO_LARGE`, `COLOUR_LAYER_OUT_OF_RANGE`,
  * `INVALID_COLOUR_LAYER`). The stepping loop adds none.
  */
-export function runToEnd(deck: Deck, cfg: LoomConfiguration): Result<SimulationState> {
+export function runToEnd(deck: Deck, cfg: LoomConfiguration): Result<SimulationState, ReportedError> {
   void deck;
   void cfg;
   return notImplemented("runToEnd");

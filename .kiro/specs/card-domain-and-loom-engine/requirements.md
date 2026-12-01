@@ -151,7 +151,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 7. IF a Hole_Likelihood value, or a Restoration_Confidence value other than `null`, is outside [0, 1] or is not finite (including `NaN`, `Infinity` and `-Infinity`), THEN THE Deck_Validator SHALL return error `PROBABILITY_OUT_OF_RANGE` naming the Cell.
 8. WHEN a caller applies a user edit with an Action_Id, a value and an Edit_Note, THE Card_Domain_Library SHALL return a new Card whose edited Cell has Provenance `user-edited` and the new Effective_Value, and SHALL leave the Raw_Observation, the Restoration_Confidence (including `null`) and the Evidence of that Cell unchanged.
 9. WHEN a caller applies a user edit, THE Card_Domain_Library SHALL append to the Cell's Edit_History one `user-edit` entry holding the Action_Id, the Sequence_Number, the earlier Effective_Value, the earlier Provenance, the new value and the Edit_Note.
-10. IF a user edit supplies an empty Edit_Note, THEN THE Card_Domain_Library SHALL return error `EDIT_NOTE_REQUIRED`, and IF the Edit_Note exceeds 1,000 characters, THEN THE Card_Domain_Library SHALL return error `EVIDENCE_TOO_LONG`, and in both cases SHALL leave the Card unchanged.
+10. IF a user edit supplies an empty Edit_Note, or one that contains only whitespace, THEN THE Card_Domain_Library SHALL return error `EDIT_NOTE_REQUIRED`, and IF the Edit_Note exceeds 1,000 characters, THEN THE Card_Domain_Library SHALL return error `EVIDENCE_TOO_LONG`, and in both cases SHALL leave the Card unchanged.
 11. IF a caller supplies an Action_Id that already exists in the Deck's history, THEN THE Card_Domain_Library SHALL return error `DUPLICATE_ACTION_ID` and leave the Deck unchanged.
 12. WHEN a caller applies a user edit to a Card of an approved Deck, THE Card_Domain_Library SHALL append an Approval_Record with Approval_State `unapproved`, the same Action_Id and a new Sequence_Number, and SHALL leave every Restoration_Confidence (including `null`) unchanged.
 13. WHEN a caller undoes the latest user edit of a Cell, THE Card_Domain_Library SHALL append an Undo_Entry that references the Action_Id of the reversed user-edit entry, and SHALL NOT remove or modify any earlier entry.
@@ -185,6 +185,8 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 40. IF the inference function is called on a Deck whose current Approval_State is `approved`, THEN THE Card_Domain_Library SHALL return a new error `DECK_APPROVED` and leave the Deck unchanged, because an approval covers exactly the values a person reviewed. The caller revokes approval first. `DECK_APPROVED` is checked after `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE` and `DUPLICATE_ACTION_ID`, and before the input checks.
 41. WHEN an Undo_Entry reverses a user edit whose `approvalBefore` is `approved`, THE Card_Domain_Library SHALL restore the `approved` state only IF the reversed user-edit entry is the Deck's most recent Edit_History entry (its Sequence_Number equals `lastEntrySequence`) AND the Deck's last Approval_Record is the `unapproved` record that this edit appended (same Action_Id, cause `edit`). OTHERWISE THE Card_Domain_Library SHALL leave the Deck `unapproved` and append no `approved` record, because another action changed the Deck after the approval.
 42. THE Card_Domain_Library SHALL never leave a Deck in Approval_State `approved` unless every value it covers was in the Deck when the last `approved` record was appended; no operation other than `requestApproval` and the undo of criterion 41 SHALL append an `approved` record.
+43. IF `requestApproval` is given the ambiguous-as-down policy with a note that is empty or contains only whitespace, THEN THE Card_Domain_Library SHALL return `EDIT_NOTE_REQUIRED`, and IF the note exceeds 1,000 characters, THEN it SHALL return `EVIDENCE_TOO_LONG`; in both cases the Deck is unchanged. These checks follow `DUPLICATE_ACTION_ID`.
+44. WHEN `requestApproval` would append an `approved` record, THE Card_Domain_Library SHALL first run `validateDeck` on the resulting Deck, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report and leave the Deck unchanged, so that no operation returns an approved Deck that the validator rejects.
 
 ### Requirement 6: Deck structure and validation
 
@@ -207,6 +209,8 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 13. IF a Card supplied to `insertCard` or `duplicateCard` has any Cell with a non-empty Edit_History, THEN THE Card_Domain_Library SHALL return `INVALID_EDIT_HISTORY` and leave the Deck unchanged, because copying history would break deck-wide uniqueness of Action_Ids and Sequence_Numbers (criterion 5). A Card with no history SHALL be inserted or duplicated with every field kept.
 14. IF the position supplied to `insertCard` is not an integer in [0, card count], THEN THE Card_Domain_Library SHALL return `CARD_INDEX_OUT_OF_RANGE` and leave the Deck unchanged.
 15. THE Deck_Validator SHALL return `INVALID_APPROVAL_HISTORY` for an empty Approval_Record list or Approval_Record Sequence_Numbers not contiguous from 1, `DUPLICATE_ACTION_ID` for a duplicate Action_Id anywhere in the Deck, `INVALID_EDIT_HISTORY` for an inconsistent Edit_History Sequence_Number, and the Machine_Profile's own codes (including `HOOK_MAPPING_INVALID`) for profile violations inside a Deck.
+16. IF `removeCard` names a Card any of whose Cells has a non-empty Edit_History, THEN THE Card_Domain_Library SHALL return `INVALID_EDIT_HISTORY` and leave the Deck unchanged, because removing those entries would break the contiguous entry sequence of criterion 5. The check follows `UNKNOWN_CARD` and precedes `DECK_SIZE_OUT_OF_RANGE`.
+17. WHEN `createDeck` or `insertCard` would return a Deck, THE Card_Domain_Library SHALL first run `validateDeck` on it, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report, so that hand-built Cards that `createCard` would refuse cannot enter a Deck. This check runs after the function's other checks.
 
 ### Requirement 7: Deck JSON export and import
 
@@ -231,6 +235,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 15. FOR ALL valid Decks whose Edit_History contains Withdrawal_Entries, exporting, importing and exporting again SHALL produce identical JSON text, and the imported Deck SHALL equal the exported Deck.
 16. THE Deck_Serializer SHALL carry a single top-level `schemaVersion` in the deck file format, and SHALL end canonical JSON text with exactly one trailing newline (`\n`).
 17. THE Card_Domain_Library SHALL keep the canonical JSON writer internal, so that later specs obtain canonical text only through `exportDeckJson`, `exportSessionLog` and `stateDigest`.
+18. THE Deck_Serializer SHALL NOT treat an imported `approved` Approval_Record as evidence that the values were reviewed in the current session. `importDeckJson` SHALL always run `validateDeck` (criterion 13), and SHALL report in `ImportedDeck.meta.approvalImported` whether the imported Deck's current Approval_State is `approved`, so that the UI can label the approval as imported and offer a fresh review. Cryptographic verification of approval records is out of scope for this version and is a documented limitation.
 
 ### Requirement 8: Loom interpreter
 
@@ -256,6 +261,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 16. THE Card_Domain_Library SHALL attach the educational-simulation disclaimer text to every Simulation_State and every Fabric_Buffer result: "Educational Jacquard-inspired simulation. Not compatible with, and does not drive, physical looms."
 17. IF the mirror orientation supplied is not among the options the Machine_Profile permits, THEN THE Interpreter SHALL return error `UNSUPPORTED_MIRROR`.
 18. THE Interpreter SHALL check preconditions in this fixed order and return the first failure: Loom_Configuration validity, Deck approval, unresolved Cells, fabric size, colour layer.
+19. WHEN `create`, `runToEnd` or `passResult` is called, THE Card_Domain_Library SHALL run `validateDeck` on the Deck before honouring its Approval_State, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report and produce no state, row or Fabric_Buffer. This check precedes `DECK_NOT_APPROVED`, so an imported or hand-built approval record never authorizes execution without fresh validation.
 
 ### Requirement 9: Pure step, pause, seek and reset
 
@@ -311,6 +317,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 9. THE Card_Domain_Library SHALL provide a documentation file under `docs` that repeats the criterion 6 caveat, and SHALL provide the caveat text as an exported constant for UI reuse.
 10. WHERE the Machine_Profile marks the Reserved_Positions as Geometric_Inference, THE SVG_Exporter SHALL label the reserved elements as "inferred location" in the SVG.
 11. THE SVG_Exporter SHALL use the Deck's Machine_Profile for Card export, and IF the export options carry a Machine_Profile with a different `profileId`, THEN THE SVG_Exporter SHALL return `INVALID_FORMAT`.
+12. WHEN `exportCardSvg` or `exportDeckSvg` is called, THE SVG_Exporter SHALL run `validateDeck` first and, IF it fails, SHALL return `INVALID_DECK` with the violation report, so that no SVG is labelled approved for a Deck the validator rejects.
 
 ### Requirement 12: Stable interfaces for later specs
 
@@ -331,6 +338,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 11. THE Card_Domain_Library SHALL return `CARD_INDEX_OUT_OF_RANGE` from `decodeCard` for a Card index outside the Deck.
 12. THE exported-surface guard test SHALL record declaration text (parameter and return types), not only export names, so that a changed signature fails the guard.
 13. THE exported-surface guard snapshot SHALL be regenerable only by an explicit opt-in, SHALL refuse to regenerate WHEN the `CI` environment variable is set, and SHALL fail the run that regenerates it, so that a changed snapshot never passes silently and must be committed and reviewed as a spec change under criterion 6.
+14. THE functions `createDeck`, `insertCard`, `requestApproval`, `create`, `runToEnd`, `passResult`, `exportCardSvg` and `exportDeckSvg` SHALL return their errors in the `ReportedError` form (criterion 9), because each can return `INVALID_DECK` with a report; their other codes carry a one-violation report.
 
 ### Requirement 13: Correctness properties and test determinism
 
@@ -368,6 +376,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 28. THE invariant property of criterion 12 SHALL also assert that no call of the inference function, whether it succeeds or fails, ever changes the Effective_Value or Provenance of a Cell whose current effective Provenance is `observed`.
 29. THE Card_Domain_Library test suite SHALL include an example test that the surface-guard snapshot regeneration refuses to run when the `CI` environment variable is set, and that a regeneration run fails after writing the snapshot.
 30. THE Card_Domain_Library test suite SHALL include example tests that the inference function returns `DECK_APPROVED` on an approved Deck and leaves it unchanged, that `DUPLICATE_ACTION_ID` precedes `DECK_APPROVED`, that undoing an edit on an approved Deck with no later action restores `approved`, and that undoing it after any later entry or approval record leaves the Deck `unapproved`; and the history and approval properties SHALL assert that every Deck reached through public operations that is `approved` passes `validateDeck`.
+31. THE Card_Domain_Library test suite SHALL include: a structure property that validates every resulting Deck and covers `removeCard` of a Card with history (`INVALID_EDIT_HISTORY`); an approval property asserting that every approved Deck's effective values equal those at its last `approved` record; example tests for an empty, whitespace and over-long policy note, for hand-built invalid Cards refused by `createDeck`, `insertCard` and `requestApproval` with `INVALID_DECK`, for the `OBSERVED_CELL_PROTECTED` cases of criterion 27, and for an approved Deck edited into invalidity by a cast being refused by `create` with `INVALID_DECK`; withdrawal-corruption generation that applies every corruption of criterion 25 including "reverses a user edit"; and undo-reference corruptions in the invalid-deck property.
 
 ### Requirement 14: Hook-to-warp mappings
 
@@ -525,3 +534,18 @@ Source: task 6 property tests (Properties 8 and 26) found two ways an approved D
 | General rule | Only `requestApproval` and the narrowed undo append an `approved` record | Req 5.42 |
 
 Adding `DECK_APPROVED` changes the exported `ErrorCode` union, so the interface version becomes 1.2.0.
+
+### Review 1.2.0 resolutions (interface version stays 1.2.0, not yet frozen)
+Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0.md`, run as an independent Kiro Crew worker. Approved by the user on 2026-11-27, with the G-3 safeguard below.
+
+| Finding | Decision | Recorded in |
+|----|----|----|
+| B-1 `removeCard` of a card with history broke the entry sequence | `removeCard` rejects it with `INVALID_EDIT_HISTORY` | Req 6.16 |
+| B-2 empty policy note gave an approved invalid Deck | `EDIT_NOTE_REQUIRED` and `EVIDENCE_TOO_LONG` for the note; `requestApproval` validates before approving | Req 5.43, 5.44 |
+| B-3 TSDoc lost its error-code lines | Documentation fix, no spec change | none |
+| G-1 hand-built cells bypassed `createCard` | `createDeck`, `insertCard` and `requestApproval` validate and return `INVALID_DECK` with a report | Req 5.44, 6.17, 12.14 |
+| G-2 policy note length; whitespace notes | 1,000-character limit; whitespace-only notes are refused | Req 5.10, 5.43 |
+| G-3 imported approval records | Not evidence of review: execution entry points and SVG export re-validate before honouring approval, and import reports `approvalImported` for the UI. Cryptographic verification deferred and documented | Req 7.18, 8.19, 11.12 |
+| Test gaps N-3 | Strengthened properties and examples | Req 13.31 |
+
+These changes widen the error type of eight functions to `ReportedError`. Interface 1.2.0 was not frozen, so this is a pre-freeze correction and the version stays 1.2.0.

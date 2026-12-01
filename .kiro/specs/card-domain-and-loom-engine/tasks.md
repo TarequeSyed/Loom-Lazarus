@@ -304,6 +304,11 @@ Conventions for every task:
     - This changes the frozen interface (tag `domain-freeze-1.1.0`): an independent review must PASS before the interface is re-frozen as 1.2.0.
     - Files owned: `result.ts`, `card/edit.ts`, `index.ts`, `src/domain/__tests__/surface.snapshot.json`, `src/domain/__tests__/core.test.ts`.
     - _Requirements: 5.14, 5.40, 5.41, 5.42, 12.6, 13.30, 16.1_
+  - [ ] 6.20 Apply the review 1.2.0 resolutions
+    - `removeCard` refuses a card with history (`INVALID_EDIT_HISTORY`); `requestApproval` checks the policy note (`EDIT_NOTE_REQUIRED`, `EVIDENCE_TOO_LONG`) and validates the Deck before appending `approved` (`INVALID_DECK`); `createDeck` and `insertCard` validate their result (`INVALID_DECK`); these and the loom and SVG entry points return `ReportedError` (stub signatures and TSDoc for `create`, `runToEnd`, `passResult`, `exportCardSvg`, `exportDeckSvg`, and `ImportedDeck.meta.approvalImported`, implemented in tasks 8, 9 and 11).
+    - Strengthen the tests of Req 13.31; regenerate the surface snapshot once; run an independent Crew review; re-freeze as `domain-freeze-1.2.0` only after it passes.
+    - Files owned: `deck/deck.ts`, `deck/approval.ts`, `io/serialize.ts`, `loom/simulation.ts`, `loom/interpreter.ts`, `svg/exportSvg.ts`, the task 6 test files, `generators/deck.ts`, `surface.snapshot.json`.
+    - _Requirements: 5.10, 5.43, 5.44, 6.16, 6.17, 7.18, 8.19, 11.12, 12.14, 13.31_
 
 - [ ] 7. Checkpoint - Core deck work merged
   - Ensure all tests pass, ask the user if questions arise.
@@ -588,7 +593,7 @@ Conventions for every task:
     { "id": 13, "tasks": ["6.2", "6.3"] },
     { "id": 14, "tasks": ["6.4", "6.5", "6.6"] },
     { "id": 15, "tasks": ["6.7"] },
-    { "id": 16, "tasks": ["6.8", "6.9", "6.10", "6.11", "6.12", "6.13", "6.14", "6.19", "6.15", "6.16", "6.17", "6.18"] },
+    { "id": 16, "tasks": ["6.8", "6.9", "6.10", "6.11", "6.12", "6.13", "6.14", "6.19", "6.20", "6.15", "6.16", "6.17", "6.18"] },
     { "id": 17, "tasks": ["7"] },
     { "id": 18, "tasks": ["8.1", "8.2", "9.1", "10.1", "11.1", "12.1", "12.2", "12.3", "12.4"] },
     { "id": 19, "tasks": ["8.3", "8.4", "8.5", "8.6", "9.2", "10.2", "11.2", "11.3"] },
