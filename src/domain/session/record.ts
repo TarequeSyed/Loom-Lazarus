@@ -1,11 +1,18 @@
 /**
  * Session recording (design.md, "Session log and deterministic replay").
- * Signature stubs (task 4.2). Bodies are implemented in task 14.3.
+ * Implemented in task 14.3.
  */
-import { notImplemented } from "../_stub";
+import { toReported } from "../deck/internal";
+import { validateDeck } from "../deck/validate";
+import { LIMITS } from "../limits";
+import { validateLoomConfig } from "../loom/config";
+import { err, makeError, ok } from "../result";
 import type { ReportedError, Result } from "../result";
 import type { Deck, LoomConfiguration } from "../types";
-import type { SessionActionInput, SessionLog, SessionState } from "./sessionLog";
+import { applySessionAction } from "./apply";
+import { stateDigest } from "./digest";
+import { DIGEST_ALGORITHM } from "./sessionLog";
+import type { SessionAction, SessionActionInput, SessionLog, SessionState } from "./sessionLog";
 
 export interface RecordingSession {
   readonly log: SessionLog;
@@ -25,9 +32,18 @@ export function createSession(
   deck: Deck,
   config?: LoomConfiguration,
 ): Result<RecordingSession, ReportedError> {
-  void deck;
-  void config;
-  return notImplemented("createSession");
+  const valid = validateDeck(deck);
+  if (!valid.ok) return valid;
+  const base = { format: "loom-lazarus-session", schemaVersion: 1, digestAlgorithm: DIGEST_ALGORITHM, initialDeck: deck } as const;
+  let log: SessionLog;
+  if (config === undefined) {
+    log = { ...base, actionCount: 0, actions: [] };
+  } else {
+    const checked = validateLoomConfig(config, deck.profile);
+    if (!checked.ok) return err(toReported(checked.error));
+    log = { ...base, initialLoomConfiguration: checked.value, actionCount: 0, actions: [] };
+  }
+  return ok({ log, state: { deck } });
 }
 
 /**
@@ -38,7 +54,28 @@ export function createSession(
  * error `applySessionAction` can return.
  */
 export function appendAction(s: RecordingSession, input: SessionActionInput): Result<RecordingSession> {
-  void s;
-  void input;
-  return notImplemented("appendAction");
+  const { log } = s;
+  // shortcut: a linear scan and a copy of the action list per call, O(n) per append. Fine at the 100,000 action
+  // limit for an interactive recorder; upgrade to a persistent id set if a bulk loader needs it.
+  if (log.actions.some((action) => action.actionId === input.actionId)) {
+    return err(makeError("DUPLICATE_ACTION_ID", `Action id "${String(input.actionId)}" is already in the log.`));
+  }
+  if (log.actions.length >= LIMITS.maxSessionActions) {
+    return err(makeError("SESSION_TOO_LARGE", `The log already holds ${log.actions.length} actions; limit ${LIMITS.maxSessionActions}.`));
+  }
+  const context = log.initialLoomConfiguration === undefined ? {} : { initialLoomConfiguration: log.initialLoomConfiguration };
+  const applied = applySessionAction(s.state, input, context);
+  if (!applied.ok) return applied;
+  const action: SessionAction = {
+    sequence: log.actionCount + 1,
+    actionId: input.actionId,
+    kind: input.kind,
+    // A copy, so a later change to the caller's payload cannot change the recorded log.
+    payload: structuredClone(input.payload),
+    stateDigest: stateDigest(applied.value),
+  };
+  return ok({
+    log: { ...log, actionCount: log.actionCount + 1, actions: [...log.actions, action] },
+    state: applied.value,
+  });
 }
