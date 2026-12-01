@@ -313,135 +313,135 @@ Conventions for every task:
 - [x] 7. Checkpoint - Core deck work merged
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Deck JSON import and export (Crew-delegable, Group B)
+- [x] 8. Deck JSON import and export (Crew-delegable, Group B)
   - Dependencies: tasks 4.1 and 6. Files owned: `io/serialize.ts`, `io/migrate.ts`, and the test files below. No shared state with tasks 9 to 12.
-  - [ ] 8.1 Implement `exportDeckJson` and `importDeckJson`
+  - [x] 8.1 Implement `exportDeckJson` and `importDeckJson`
     - Export through the canonical writer with `format: "loom-lazarus-deck"`, the embedded profile, all cells with history and the full approval list, and an optional top-level, labelled `weftColourLayer` section; no colour fields on cards or cells.
     - Import order: size above 8 MiB (`INPUT_TOO_LARGE`, before parsing, using UTF-8 byte length), `INVALID_JSON`, `INVALID_FORMAT`, `UNSUPPORTED_SCHEMA_VERSION` (names supplied and supported versions), migration, `UNKNOWN_FIELD`, `validateDeck` violations as `INVALID_DECK`. Never return a partial deck.
     - Write `inference` entries (with `previous`) and `withdrawal` entries (with `reverses` and `restored`) in stable key order with no loss; every `previous.confidence` and `restored.confidence` is always written, `null` as the literal `null`, distinct from `0`.
     - Confidence handling: export writes `restorationConfidence: null` as the JSON literal `null` and `0` as `0`; import reads `null` back as `null`; a cell lacking the field is reported through the validator as `MISSING_REQUIRED_FIELD` with the cell path, and the reader never defaults it to `null` or `0`.
     - _Requirements: 2.8, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.9, 7.10, 7.11, 7.12, 7.13, 7.14_
 
-  - [ ] 8.2 Implement the pure migration table
+  - [x] 8.2 Implement the pure migration table
     - `migrate.ts` with an empty `Record<number, (json: unknown) => unknown>` at release, an injectable table for tests, and migration names recorded in `meta.migrations`.
     - _Requirements: 7.8_
 
-  - [ ]* 8.3 Write property test for deck JSON round trip
+  - [x]* 8.3 Write property test for deck JSON round trip
     - **Property 5: Deck JSON round trip and byte stability**
     - **Validates: Requirements 2.8, 7.1, 7.2, 7.3, 7.9, 7.10, 7.12, 13.6**
     - Seed `SEED_P5`, 100 runs, 1 to 6 cards, Garín or profiles up to 16 x 16, confidences drawn from `null` and [0, 1]. File: `src/domain/__tests__/deckJson.props.test.ts`.
 
-  - [ ]* 8.4 Write deck JSON boundary and example tests
+  - [x]* 8.4 Write deck JSON boundary and example tests
     - `INPUT_TOO_LARGE` at exactly 8 MiB (accepted) and 8 MiB plus one byte (rejected); truncated text gives `INVALID_JSON` at seeded cut points; `INVALID_FORMAT`; `UNKNOWN_FIELD` path; `UNSUPPORTED_SCHEMA_VERSION` for newer and non-integer values; synthetic version-0 migration recorded in `meta.migrations`; a colour field on a card is rejected; imported JSON with a cell lacking `restorationConfidence` returns `INVALID_DECK` whose violations include `MISSING_REQUIRED_FIELD` with the cell path and no Deck; `null` and `0` each round trip to themselves and appear as `null` and `0` in the text.
     - Files owned: `src/domain/__tests__/deckJson.test.ts`.
     - _Requirements: 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.11, 7.12, 7.13, 13.19, 17.2, 17.6_
 
-  - [ ]* 8.5 Write property test for null confidence round trip
+  - [x]* 8.5 Write property test for null confidence round trip
     - **Property 22: Null confidence round trip never coerces null and 0**
     - **Validates: Requirements 7.3, 7.10, 7.12, 17.6**
     - Seed `SEED_P22`, 200 runs, 1 to 4 cards, confidences from `fc.oneof(fc.constant(null), fc.double({ min: 0, max: 1, noNaN: true }))` including `0` and `1`; a paired deck that differs only by one cell's `null` versus `0` must export to different text.
     - Files owned: `src/domain/__tests__/nullConfidenceJson.props.test.ts`.
 
-  - [ ]* 8.6 Write property test for deck JSON round trip with withdrawals
+  - [x]* 8.6 Write property test for deck JSON round trip with withdrawals
     - **Property 27: Deck JSON round trip with withdrawals**
     - **Validates: Requirements 7.14, 7.15, 17.6**
     - Seed `SEED_P27`, 100 runs, 1 to 4 cards whose history includes `inference` and `withdrawal` entries built by public operations, confidences from `null` and [0, 1]; export, import, export gives identical text and a deeply equal Deck, with `previous.confidence` and `restored.confidence` exact.
     - Files owned: `src/domain/__tests__/deckJsonWithdrawal.props.test.ts`.
 
-- [ ] 9. Loom engine (Crew-delegable, Group B)
+- [x] 9. Loom engine (Crew-delegable, Group B)
   - Dependencies: tasks 3 and 6. Files owned: `loom/config.ts`, `loom/interpreter.ts`, `loom/simulation.ts`, `src/domain/__tests__/generators/loom.ts`, and the loom test files below. No shared state with other Group B tasks.
-  - [ ] 9.1 Implement loom configuration
+  - [x] 9.1 Implement loom configuration
     - `makeLoomConfig` and `validateLoomConfig` with the fixed check order: threads-per-hook (`INVALID_THREADS_PER_HOOK`, default from profile), hook mapping (`HOOK_MAPPING_NOT_CONFIGURED`, `UNSUPPORTED_HOOK_MAPPING`), mirror (`MIRROR_NOT_CONFIGURED`, `UNSUPPORTED_MIRROR`). Hook mapping and mirror have no default.
     - _Requirements: 8.3, 8.4, 8.5, 8.6, 8.17, 14.2, 14.3, 14.4_
 
-  - [ ] 9.2 Implement the interpreter and fabric buffer
+  - [x] 9.2 Implement the interpreter and fabric buffer
     - `decodeCard`, `passResult`, `fabricCoordinate`, `fabricCellAt`, `fabricToCells`; rows store lifted hooks and lifted warp indices only; both hook mappings; mirror applied after mapping; colours resolved only from the weft-colour layer (`COLOUR_LAYER_OUT_OF_RANGE`, `INVALID_COLOUR_LAYER`) and absent without one; `SIMULATION_DISCLAIMER` on every buffer.
     - Precondition order: loom configuration, `DECK_NOT_APPROVED`, `UNRESOLVED_CELL`, `FABRIC_TOO_LARGE` (cap 4,000,000 with warp count, pass count and cap in the message), colour layer.
     - _Requirements: 4.7, 8.1, 8.2, 8.7, 8.8, 8.9, 8.10, 8.11, 8.12, 8.13, 8.14, 8.15, 8.16, 8.18, 14.6, 14.7, 14.8, 14.11_
 
-  - [ ] 9.3 Implement the pure simulation API
+  - [x] 9.3 Implement the pure simulation API
     - `create`, `step`, `pause`, `resume`, `seek`, `reset`, `runToEnd`, with `ALREADY_COMPLETE`, `PAUSED`, `SEEK_OUT_OF_RANGE`; the deck is snapshotted at create; states are plain structured-cloneable data; no timers. Replay is not defined here (it is `replaySession` in task 14).
     - _Requirements: 8.15, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13_
 
-  - [ ] 9.4 Add the loom generators
+  - [x] 9.4 Add the loom generators
     - `generators/loom.ts` with `arbConfig` (threads-per-hook in [1, 8], mapping and mirror from the profile's permitted lists), `arbBadConfig` (one removed or invalid field) and a fabric-size variant computed by arithmetic, not by allocating 4,000,000 cells.
     - _Requirements: 13.2_
 
-  - [ ]* 9.5 Write property test for loom determinism
+  - [x]* 9.5 Write property test for loom determinism
     - **Property 12: Loom determinism**
     - **Validates: Requirements 1.2, 8.1, 8.10, 8.15, 13.7**
     - Seed `SEED_P12`, 100 runs. File: `src/domain/__tests__/loomDeterminism.props.test.ts`.
 
-  - [ ]* 9.6 Write property test for card swap
+  - [x]* 9.6 Write property test for card swap
     - **Property 13: Swapping two different cards changes exactly two rows**
     - **Validates: Requirements 8.10, 13.8**
     - Seed `SEED_P13`, 100 runs. File: `src/domain/__tests__/cardSwap.props.test.ts`.
 
-  - [ ]* 9.7 Write property test for stepping, seeking and runToEnd
+  - [x]* 9.7 Write property test for stepping, seeking and runToEnd
     - **Property 15: Stepping, seeking and runToEnd agree**
     - **Validates: Requirements 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 13.10**
     - Seed `SEED_P15`, 100 runs. File: `src/domain/__tests__/simulation.props.test.ts`.
 
-  - [ ]* 9.8 Write property test for precondition order
+  - [x]* 9.8 Write property test for precondition order
     - **Property 16: Preconditions are checked in a fixed order**
     - **Validates: Requirements 8.4, 8.6, 8.8, 8.9, 8.11, 8.14, 8.17, 8.18, 14.2, 14.3, 14.4, 14.11**
     - Seed `SEED_P16`, 200 runs. File: `src/domain/__tests__/preconditions.props.test.ts`.
 
-  - [ ]* 9.9 Write property test for colours from the layer only
+  - [x]* 9.9 Write property test for colours from the layer only
     - **Property 17: Colours come only from the layer**
     - **Validates: Requirements 8.12, 8.13**
     - Seed `SEED_P17`, 100 runs. File: `src/domain/__tests__/colourLayer.props.test.ts`.
 
-  - [ ]* 9.10 Write loom unit and example tests
+  - [x]* 9.10 Write loom unit and example tests
     - Fabric cap examples for Garín under both mappings: threads-per-hook 16 accepts 625 passes and rejects 626; 10 gives 4,000 warps and 1,000 passes; 64 gives 25,600 and 156; 1 gives 400 and 10,000.
     - `fabricCoordinate` agrees with `hookWarpIndices` (completes Property 4); pause then resume status; disclaimer text equals the required constant; `structuredClone` equality; a second 5 x 3 profile weaves.
     - Files owned: `src/domain/__tests__/loom.test.ts`.
     - _Requirements: 4.7, 8.11, 8.16, 9.11, 9.12, 14.10, 14.11, 14.12_
 
-- [ ] 10. Bitmap-to-deck converter (Crew-delegable, Group B)
+- [x] 10. Bitmap-to-deck converter (Crew-delegable, Group B)
   - Dependencies: task 6. Files owned: `bitmap/bitmapToDeck.ts`, `src/domain/__tests__/bitmap.test.ts`.
-  - [ ] 10.1 Implement `bitmapToDeck`
+  - [x] 10.1 Implement `bitmapToDeck`
     - Check order: `readableCount` above 2,048 or width mismatch gives `BITMAP_WIDTH_UNSUPPORTED` (expected and supplied widths, no crop, pad or scale); height 0 or above 10,000 gives `BITMAP_HEIGHT_UNSUPPORTED`; non-binary values or unequal row lengths give `BITMAP_NOT_BINARY` naming the first row and column.
     - Cells are `observed`, raw value equals the bit, `restorationConfidence` the number 1 (a supplied bitmap is ground-truth input; not `null`), evidence "Value supplied from a binary bitmap.", deterministic card ids `${prefix}-${zero-padded row}`, deck starts `unapproved` with cause `init`.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.9_
 
-  - [ ]* 10.2 Write bitmap unit tests
+  - [x]* 10.2 Write bitmap unit tests
     - Each `BITMAP_*` code, `readableCount` above 2,048, height 10,000 accepted and 10,001 rejected, deterministic card ids, no mutation of the input bitmap.
     - _Requirements: 10.1, 10.2, 10.4, 10.5, 10.6, 10.9, 13.9_
 
-- [ ] 11. SVG exporter (Crew-delegable, Group B)
+- [x] 11. SVG exporter (Crew-delegable, Group B)
   - Dependencies: task 6. Files owned: `svg/exportSvg.ts`, `src/domain/__tests__/svg.props.test.ts`, `src/domain/__tests__/svg.test.ts`.
-  - [ ] 11.1 Implement `exportCardSvg` and `exportDeckSvg`
+  - [x] 11.1 Implement `exportCardSvg` and `exportDeckSvg`
     - Require positive finite `scale` and unit `px` or `mm` (`INVALID_EXPORT_OPTIONS`); `mm` needs declared dimensions (`PHYSICAL_DIMENSIONS_UNAVAILABLE`); `px` layout is schematic and labelled `geometry="schematic-grid"`.
     - One `<circle>` per lifted readable cell, separately identified reserved elements with a `<title>` "inferred location" when the basis is `geometric-inference`, class and `data-provenance` on inferred cells, visible "unapproved" text per card when the deck is unapproved.
     - Metadata holds profile id, scale, unit and the status and basis of the geometry fields; `SVG_CAVEAT` appears in both a `<desc>` and a visible `<text>`. Deterministic attribute order, `toFixed(3)` with trailing zeros trimmed, XML-escaped strings. Never use the words "laser-ready", "cut-ready" or "machine-ready".
     - `// UNVERIFIED A2, A3, A9` comments at the geometry code.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.10_
 
-  - [ ]* 11.2 Write property test for SVG export
+  - [x]* 11.2 Write property test for SVG export
     - **Property 21: SVG export is deterministic and carries the caveat**
     - **Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.10**
     - Seed `SEED_P21`, 100 runs, `arbSvgOptions` including invalid options, defined in this file.
 
-  - [ ]* 11.3 Write SVG unit tests
+  - [x]* 11.3 Write SVG unit tests
     - `SVG_CAVEAT` text equals the required sentence; `INVALID_EXPORT_OPTIONS` for scale 0, negative, NaN and unit `cm`; `mm` without dimensions; unapproved marker; reserved "inferred location" label.
     - _Requirements: 11.2, 11.3, 11.6, 11.7, 11.10_
 
-- [ ] 12. Documentation of contracts and historical assumptions (Crew-delegable, Group B)
+- [x] 12. Documentation of contracts and historical assumptions (Crew-delegable, Group B)
   - Dependencies: task 5 (frozen registry and interfaces). Files owned: `docs/domain-errors.md`, `docs/domain-loom.md`, `docs/domain-svg-caveat.md`, `docs/domain-session-log.md`, `docs/domain-assumptions.md`, `src/domain/__tests__/docsSync.test.ts`. No code files are edited.
-  - [ ] 12.1 Write the error list and the registry sync test
+  - [x] 12.1 Write the error list and the registry sync test
     - `docs/domain-errors.md` lists every code in `ERROR_CODES` with its message and meaning, including `NOTHING_TO_WITHDRAW` (the cell has no Live_Entry, or its latest Live_Entry is not an `inference` entry). `docsSync.test.ts` fails when the registry and the document differ.
     - _Requirements: 5.28, 12.7, 16.2, 16.4_
 
-  - [ ] 12.2 Write the loom documentation
+  - [x] 12.2 Write the loom documentation
     - `docs/domain-loom.md`: read order for Garín (cites A3 and A4 as unverified), both hook mappings with their standing (neither verified), mirror applied after mapping, the threads-per-hook consequence table (16 gives 6,400 warps and 625 passes; 10 gives 4,000 and 1,000; 64 gives 25,600 and 156; 1 gives 400 and 10,000; identical for both mappings), bitmap pattern space, Restoration_Confidence as algorithmic and uncalibrated with `null` meaning "not evaluated" (distinct from `0`; detection assigns `null`, bitmap import assigns 1, only inference assigns a computed number; the deck-level calibration marker is `uncalibrated` unless a benchmark reference is supplied), the educational-simulation disclaimer, and the withdrawal model (inferences reversed only by `withdrawInference`, undo for user edits only, `withdrawal` approval cause, no operation reverses a withdrawal, `INTERFACE_VERSION` 1.1.0 changes).
     - _Requirements: 4.8, 8.16, 10.3, 12.2, 12.8, 14.9, 14.10, 17.3_
 
-  - [ ] 12.3 Write the SVG caveat and session-log documents
+  - [x] 12.3 Write the SVG caveat and session-log documents
     - `docs/domain-svg-caveat.md` repeats the caveat sentence. `docs/domain-session-log.md` documents the session schema, the 16 action kinds (including `withdraw-inference` with payload `cardId`, `readIndex`), the failure order of replay and the digest algorithm `fnv1a-64-v1` as a deterministic, non-cryptographic checksum, never tamper-proof.
     - _Requirements: 11.9, 15.19_
 
-  - [ ] 12.4 Write the historical assumptions document
+  - [x] 12.4 Write the historical assumptions document
     - `docs/domain-assumptions.md`: table of A1 to A11 with working value, basis, where the code depends on it, the paper page or figure still to be recorded, and the correction path (profile data only). State that the Garín5 dataset licence (A10) is unchecked and no samples are redistributed. Include the open confirmations Q1 to Q5 from the design.
     - _Requirements: 2.3, 2.7, 2.9, 3.3, 4.8, 14.12_
 

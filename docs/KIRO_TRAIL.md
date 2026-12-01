@@ -228,3 +228,15 @@ Earlier entries that mention `docs/PLAN.md` describe the plan as it was; that fi
 - Screenshots: none
 - Commits: this entry's commit; tag `domain-freeze-1.2.0`; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r4.md`
 - Decisions: VERDICT: PASS. Text-only notes applied before tagging: F-3 (Req 5.14 and 5.42 cite 5.45; Req 8.8 cites 8.19) and F-4 (new Req 13.32 for the R3-1 regression example). F-1 (validation cost on a restoring undo) and F-2 (out-of-type Action_Ids give unapproved invalid Decks, which approval refuses) are recorded non-blocking limits. A signature change from here needs a spec update and a new review.
+
+### 2026-12-01  Domain task 7 checkpoint and Group B (tasks 8 to 12) by five parallel Kiro Crew workers
+- Surface: Kiro Crew, five `kirocrew-worker` sub-agents dispatched from the Kiro IDE session with `spawn_run`, each in its own git worktree and branch (`group-b/task-8` to `group-b/task-12`) created from `0df1b74`. Crew records (`tombstone.json`): task 8 `a00a7fc461270fff` 449 s, 11.28 credits; task 9 `d1d350e829e0d322` 691 s, 20.89 credits; task 10 `2d05369f9291ed96` 145 s, 2.88 credits; task 11 `4f1c7cb20e7a76c5` 302 s, 8.03 credits; task 12 `91da2878bf794e69` 242 s, 7.38 credits. Tasks 11 and 12 were queued by Crew for low memory and started when the first workers finished
+- Steering: all always-included files; `testing-standards.md`; `restoration-principles.md`; `jacquard-card-format.md`
+- Feature Spec: `card-domain-and-loom-engine` tasks 7 to 12 (task 13 checkpoint still open); "Group B integration notes" appended to the design; `SEED_AUX_TRUNCATION` (20260194) added to the seed register before dispatch
+- Hooks fired: none observed for this step's edits, which scripts and workers made. The `.gitignore` check for `.kiro` was run by hand (`git check-ignore -v`, exit 1, nothing ignored). "Typecheck and test after task": not observed
+- MCP tools used: `kirocrew-core` `spawn_run`, `wait`
+- Bugfix Spec: none
+- Tests: each worker reported `tsc --noEmit` clean and a green `npx vitest --run` in its worktree. After merging all five branches into `main`: `tsc --noEmit` clean, 40 files and 298 tests passed (158 earlier, plus 26 deck JSON, 62 loom, 11 bitmap, 27 SVG and 14 docs sync), surface snapshot unchanged. No mutation testing was run
+- Screenshots: none
+- Commits: `0df1b74` (task 7 checkpoint, seed); worker commits `229ac22`, `dcd4679`, `b0c5211`, `4e88ab4`, `4d361cd`; merges `136e619`, `00a069a`, `82243ec`, `e315fd9`, `6ea4676`; this entry's commit
+- Decisions: Workers worked in separate worktrees so one worker's half-written files could not break another's typecheck; one integrator merged and ran the combined check. Where tasks.md predates the amendments, workers followed the amended requirements (fresh validation first in loom and SVG, Req 8.19 and 11.12; `approvalImported`, Req 7.18; empty bitmap, Req 10.10; both 1.1.0 and 1.2.0 changes documented). Choices where the design was silent are recorded in the design's "Group B integration notes". The worker results were checked by the integrator, not by an independent reviewer.

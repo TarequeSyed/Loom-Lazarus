@@ -1566,3 +1566,12 @@ Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md`. R3-1: the `un
 ### Freeze record (interface 1.2.0)
 
 Round 4 (`docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r4.md`, independent Kiro Crew worker) returned VERDICT: PASS. Its text-only notes F-3 and F-4 were applied before tagging (Req 5.14, 5.42 and 8.8 cross-references; Req 13.32). The interface is frozen as tag `domain-freeze-1.2.0`; from here a signature change needs a spec update and a new review.
+
+### Group B integration notes (tasks 8 to 12)
+
+Choices made by the Kiro Crew workers where this design was silent or ambiguous. None changes an exported signature; the surface snapshot is unchanged.
+- Deck JSON (task 8): `meta.approvalImported` is true when the last imported Approval_Record is `approved` (Req 7.18). Export checks `INVALID_DECK`, then `INVALID_COLOUR_LAYER` (wrong label, `schemaVersion` other than 1, negative, non-integer or duplicate pass or warp index), then `INVALID_FORMAT` for any other wrong shape. Import checks only the colour layer's shape and unknown fields; the interpreter validates it. An absent top-level `schemaVersion` is `UNSUPPORTED_SCHEMA_VERSION`. Migration names are recorded as `"<from>-><to>"`.
+- Loom (task 9): under Req 8.19 an approved Deck holding an unresolved cell fails fresh validation first, so `create`, `runToEnd` and `passResult` return `INVALID_DECK` whose report names `UNRESOLVED_CELL`; the interpreter keeps its own `UNRESOLVED_CELL` check for `decodeCard`. Colour-layer order: structure (`INVALID_COLOUR_LAYER`), then range (`COLOUR_LAYER_OUT_OF_RANGE`), then duplicates and missing colours (`INVALID_COLOUR_LAYER`). `seek` returns status `ready` at pass 0, otherwise `running` or `complete`, also from a paused state. The `FABRIC_TOO_LARGE` message groups digits with commas.
+- Bitmap (task 10): row numbers in card ids are padded to 4 digits (`<prefix>-0000` to `<prefix>-9999`).
+- SVG (task 11): reserved elements use `c{cardIndex}-reserved-{row}-{col}` so ids stay unique in a deck export. Non-lifted inferred cells are drawn with class `down inferred` and unresolved cells with `unresolved inferred`; only `lifted` elements count as lifted cells. `mm` geometry is labelled `geometry="declared-dimensions"`. Control characters in data strings become U+FFFD before XML escaping.
+- Docs (task 12): `docs/domain-loom.md` documents the 1.1.0 and 1.2.0 changes; `docsSync.test.ts` checks codes, messages, `SVG_CAVEAT`, `SIMULATION_DISCLAIMER` and the threads-per-hook table.
