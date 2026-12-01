@@ -3,6 +3,7 @@
  * Implemented in task 6.3. Every operation appends; no entry is ever removed or modified.
  */
 import type { ActionId } from "../brand";
+import { validateDeck } from "../deck/validate";
 import type { Result } from "../result";
 import { err, makeError, ok } from "../result";
 import { LIMITS } from "../limits";
@@ -91,6 +92,8 @@ export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
  * Approval: an edit made on an approved Deck unapproved it. The undo restores `approved` only when that edit is
  * still the Deck's latest entry and its `unapproved` record is still the latest record; otherwise the Deck stays
  * `unapproved` (Req 5.14, 5.41). An undo of an edit made on an unapproved Deck leaves or makes it `unapproved`.
+ * `approved` is also restored only if the resulting Deck passes `validateDeck`; otherwise the Deck stays `unapproved`
+ * (Req 5.45).
  *
  * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
  * `NOTHING_TO_UNDO` (the latest entry is not an un-reversed `user-edit`, including after an undo or a withdrawal).
@@ -126,11 +129,16 @@ export function undoEdit(
     lastRecord.cause === "edit" &&
     lastRecord.actionId === latest.actionId;
   const target = latest.approvalBefore === "approved" && untouchedSince ? "approved" : "unapproved";
+  const update = [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }];
+  if (target === "approved") {
+    // Never append "approved" over a Deck the validator rejects (Req 5.42, 13.30): an out-of-type earlier edit
+    // could otherwise be covered by the restored approval. Fall back to "unapproved".
+    const restored = appendEntries(deck, update, [nextApprovalRecord(deck, i.actionId, "approved", "undo")]);
+    if (validateDeck(restored).ok) return ok(restored);
+  }
   const approvals: ApprovalRecord[] =
-    lastApprovalState(deck) !== target ? [nextApprovalRecord(deck, i.actionId, target, "undo")] : [];
-  return ok(
-    appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], approvals),
-  );
+    lastApprovalState(deck) !== "unapproved" ? [nextApprovalRecord(deck, i.actionId, "unapproved", "undo")] : [];
+  return ok(appendEntries(deck, update, approvals));
 }
 
 /**

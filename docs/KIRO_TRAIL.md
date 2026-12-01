@@ -196,3 +196,14 @@ Earlier entries that mention `docs/PLAN.md` describe the plan as it was; that fi
 - Screenshots: none
 - Commits: this entry's commit; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r2.md`
 - Decisions: R2-1 fixed in TSDoc; R2-2 design paragraphs aligned with the S-8 rows and stale Q3 marked resolved; R2-3 Req 8.19 says fresh validation precedes every other check; G-4 seed register row added; one missing example (edit, re-approve, undo) added. Known non-blocking limits recorded in the review: malformed hand-built cards without `cells` throw instead of returning `INVALID_DECK`; at the 10,000-card limit, `insertCard` and `requestApproval` take about 4.7 seconds because they validate the whole Deck. A third review follows before the freeze.
+### 2026-11-27  Third independent Kiro Crew review of domain interface 1.2.0: FAIL on R3-1, then fix with a regression test
+- Surface: Kiro Crew, one `kirocrew-worker` sub-agent (id `a0ff6dc85936e3e0`) dispatched from the Kiro IDE session. It waited about 20 minutes in `waiting_permission` until the user approved its first shell command in Kiro Crew, then ran 26 minutes and used 12.3 credits (reported by Crew)
+- Steering: all always-included files; `restoration-principles.md`; `testing-standards.md` (regression test before fix)
+- Feature Spec: `card-domain-and-loom-engine`; new Req 5.45 and "Review 1.2.0 round 3 resolutions" in requirements and design
+- Hooks fired: "Protect .kiro from .gitignore" after every file save; nothing under `.kiro` ignored. "Typecheck and test after task": not observed
+- MCP tools used: `kirocrew-core` `spawn_sub_agents`, `spawn_status`
+- Bugfix Spec: none
+- Tests: the reviewer's search made 80,000 attempts per run over seeds 1 to 4,000. With typed calls and hand-built invalid cards: 30,989 successful calls, 16,415 approved Decks, zero invalid returns, zero approved Decks that changed after approval. With out-of-type arguments added it found R3-1: an untyped `userEdit` with value 2 on an approved Deck, followed by its undo, restored `approved` over an invalid entry (5 approved invalid Decks). Fix: the undo restores `approved` only when the resulting Deck validates. The new regression test failed against the previous `edit.ts` and passes now. `tsc --noEmit` clean, 26 files and 158 tests passed, surface snapshot unchanged
+- Screenshots: none
+- Commits: this entry's commit; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md`
+- Decisions: Req 5.45 added (no signature change). Design text for `createDeck`, `insertCard` and `create` aligned (NB-1, NB-2). Out-of-type arguments to `userEdit` and `revokeApproval` still return unapproved Decks that fail validation (NB-4); approval refuses them, so this stays a recorded non-blocking limit. A fourth review follows before the freeze.

@@ -147,3 +147,15 @@ describe("undo after a re-approval (Req 5.41, review N-3 item 7)", () => {
     expect(validateDeck(deck).ok).toBe(true);
   });
 });
+
+describe("regression R3-1: undo never restores approval over an invalid Deck (Req 5.45)", () => {
+  it("an out-of-type edit on an approved deck, then its undo, leaves the deck unapproved", () => {
+    let deck = must(requestApproval(must(createDeck(TINY, [must(createCard(TINY, "c0", observed(2)))], "init")), { actionId: "a1" }));
+    // Reproduction from docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md: an untyped caller passes value 2.
+    deck = must(userEdit(deck, { cardId: "c0", readIndex: 0, value: 2 as unknown as 0, editNote: "checked", actionId: "e1" }));
+    expect(currentApproval(deck)).toBe("unapproved");
+    const undone = must(undoEdit(deck, { cardId: "c0", readIndex: 0, actionId: "u1" }));
+    expect(currentApproval(undone)).toBe("unapproved");
+    expect(validateDeck(undone).ok).toBe(false);
+  });
+});

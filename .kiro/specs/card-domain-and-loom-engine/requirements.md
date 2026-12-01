@@ -187,6 +187,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 42. THE Card_Domain_Library SHALL never leave a Deck in Approval_State `approved` unless every value it covers was in the Deck when the last `approved` record was appended; no operation other than `requestApproval` and the undo of criterion 41 SHALL append an `approved` record.
 43. IF `requestApproval` is given the ambiguous-as-down policy with a note that is empty or contains only whitespace, THEN THE Card_Domain_Library SHALL return `EDIT_NOTE_REQUIRED`, and IF the note exceeds 1,000 characters, THEN it SHALL return `EVIDENCE_TOO_LONG`; in both cases the Deck is unchanged. These checks follow `DUPLICATE_ACTION_ID`.
 44. WHEN `requestApproval` would append an `approved` record, THE Card_Domain_Library SHALL first run `validateDeck` on the resulting Deck, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report and leave the Deck unchanged, so that no operation returns an approved Deck that the validator rejects.
+45. WHEN `undoEdit` would restore the `approved` state under criterion 41, THE Card_Domain_Library SHALL first run `validateDeck` on the resulting Deck, and IF it fails, THEN SHALL append an `unapproved` record instead (or none if the Deck is already `unapproved`), so that the narrowed undo, the only operation other than `requestApproval` that appends `approved`, never yields an approved Deck that the validator rejects. No error is returned: the undo itself succeeds.
 
 ### Requirement 6: Deck structure and validation
 
@@ -552,3 +553,6 @@ These changes widen the error type of eight functions to `ReportedError`. Interf
 
 ### Review 1.2.0 round 2 resolutions (interface version 1.2.0)
 Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r2.md` (independent Kiro Crew worker, verdict FAIL on R2-1, a TSDoc defect). R2-3: Req 8.19 now states that fresh validation precedes every other check of the execution entry points, matching the design's S-8 row. No other requirement changes.
+
+### Review 1.2.0 round 3 resolutions (interface version 1.2.0)
+Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md` (independent Kiro Crew worker, verdict FAIL on R3-1). R3-1: an out-of-type `userEdit` on an approved Deck followed by its undo restored `approved` over an invalid entry. New criterion 5.45: the undo restores `approved` only when the resulting Deck validates. No signature change.
