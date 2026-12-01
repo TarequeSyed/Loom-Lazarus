@@ -34,6 +34,8 @@ export const SEED_P29 = 20260129;
 export const SEED_AUX_PROFILE_VALIDATES = 20260190;
 export const SEED_AUX_DECK_VALIDATES = 20260191;
 export const SEED_AUX_CANONICAL = 20260192;
+/** Seeded damage function in the deriveDamagedDeck example test (core.test.ts). */
+export const SEED_AUX_DAMAGE = 20260193;
 
 export const ALL_SEEDS: readonly number[] = [
   SEED_P1,

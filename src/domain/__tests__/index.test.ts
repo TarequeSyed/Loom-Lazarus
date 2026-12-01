@@ -9,8 +9,8 @@ import {
 } from "../index";
 
 describe("domain public index", () => {
-  it("exports the interface version 1.1.0", () => {
-    expect(INTERFACE_VERSION).toBe("1.1.0");
+  it("exports the interface version 1.2.0", () => {
+    expect(INTERFACE_VERSION).toBe("1.2.0");
   });
 
   it("exports runtime constants", () => {

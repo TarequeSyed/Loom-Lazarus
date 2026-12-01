@@ -63,6 +63,7 @@ export const ERROR_CODES = [
   "CARD_INDEX_OUT_OF_RANGE",
   "INVALID_APPROVAL_HISTORY",
   "OBSERVED_CELL_PROTECTED",
+  "DECK_APPROVED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -130,6 +131,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   INVALID_APPROVAL_HISTORY: "The approval history is empty or its sequence numbers are not contiguous from 1.",
   OBSERVED_CELL_PROTECTED:
     "An observed cell cannot be changed by an inference; only an explicit user edit may override an observation.",
+  DECK_APPROVED: "The deck is approved; revoke approval before changing an inferred value.",
 };
 
 export interface DomainError {

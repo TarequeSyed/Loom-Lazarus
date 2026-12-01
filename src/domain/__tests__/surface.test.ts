@@ -1,4 +1,4 @@
-﻿// Exported-surface snapshot (Req 12.1, 12.6, 12.12). Compares every export of src/domain/index.ts,
+// Exported-surface snapshot (Req 12.1, 12.6, 12.12). Compares every export of src/domain/index.ts,
 // value and type, with the committed surface.snapshot.json. Each entry records the export name, its kind and
 // a normalised declaration text, so a changed parameter or return type is detected, not only a changed name.
 //
@@ -112,7 +112,7 @@ function decideRegeneration(env: Readonly<Record<string, string | undefined>>): 
 }
 
 function writeSnapshot(path: string, entries: readonly SurfaceEntry[]): void {
-  const generated: SurfaceSnapshot = { interfaceVersion: "1.1.0", exports: [...entries] };
+  const generated: SurfaceSnapshot = { interfaceVersion: "1.2.0", exports: [...entries] };
   writeFileSync(path, `${JSON.stringify(generated, null, 2)}\n`, "utf8");
 }
 
@@ -183,7 +183,7 @@ describe("domain exported surface", () => {
 
   it("keeps the snapshot sorted by name and records the interface version", () => {
     expect(snapshot.exports).toEqual([...snapshot.exports].sort(compareEntries));
-    expect(snapshot.interfaceVersion).toBe("1.1.0");
+    expect(snapshot.interfaceVersion).toBe("1.2.0");
     expect(snapshot.exports.every((e) => e.declaration.length > 0)).toBe(true);
   });
 
@@ -194,9 +194,9 @@ describe("domain exported surface", () => {
     expect(runtime).toEqual(values);
   });
 
-  it("exports INTERFACE_VERSION equal to 1.1.0", async () => {
+  it("exports INTERFACE_VERSION equal to 1.2.0", async () => {
     const mod = await import("../index");
-    expect(mod.INTERFACE_VERSION).toBe("1.1.0");
+    expect(mod.INTERFACE_VERSION).toBe("1.2.0");
   });
 
   it("does not export the internal canonical JSON writer or schema node type (S-5)", () => {

@@ -53,7 +53,7 @@ function previousFieldsOf(view: EffectiveView): PreviousFields {
  * Record a human edit. `raw`, `initial`, Restoration_Confidence (including `null`) and Evidence are unchanged.
  * On an approved deck an `unapproved` record (cause `edit`, same actionId) is also appended.
  *
- * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
++
  * `EDIT_NOTE_REQUIRED` (empty note), `EVIDENCE_TOO_LONG` (note over 1,000 characters).
  */
 export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
@@ -88,7 +88,11 @@ export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
  * Reverse the latest un-reversed user edit of a cell by appending an `undo` entry. Never reverses an inference
  * (use `withdrawInference`). Restoration_Confidence is untouched.
  *
- * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
+ * Approval: an edit made on an approved Deck unapproved it. The undo restores `approved` only when that edit is
+ * still the Deck's latest entry and its `unapproved` record is still the latest record; otherwise the Deck stays
+ * `unapproved` (Req 5.14, 5.41). An undo of an edit made on an unapproved Deck leaves or makes it `unapproved`.
+ *
++
  * `NOTHING_TO_UNDO` (the latest entry is not an un-reversed `user-edit`, including after an undo or a withdrawal).
  */
 export function undoEdit(
@@ -113,10 +117,17 @@ export function undoEdit(
     restoredProvenance: latest.previousProvenance,
   };
   const entry: UndoEntry = latest.previousValue === undefined ? base : { ...base, restoredValue: latest.previousValue };
+  // Restore "approved" only if nothing changed the Deck after this edit (Req 5.14, 5.41, 5.42).
+  const lastRecord = deck.approvals[deck.approvals.length - 1];
+  const untouchedSince =
+    latest.sequence === deck.lastEntrySequence &&
+    lastRecord !== undefined &&
+    lastRecord.state === "unapproved" &&
+    lastRecord.cause === "edit" &&
+    lastRecord.actionId === latest.actionId;
+  const target = latest.approvalBefore === "approved" && untouchedSince ? "approved" : "unapproved";
   const approvals: ApprovalRecord[] =
-    lastApprovalState(deck) !== latest.approvalBefore
-      ? [nextApprovalRecord(deck, i.actionId, latest.approvalBefore, "undo")]
-      : [];
+    lastApprovalState(deck) !== target ? [nextApprovalRecord(deck, i.actionId, target, "undo")] : [];
   return ok(
     appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], approvals),
   );
@@ -147,7 +158,7 @@ const PROVENANCES: readonly string[] = ["observed", "repeat-inferred", "symmetry
  * is written only by `requestApproval` with the ambiguous-as-down policy); `ambiguous` without a value is accepted.
  * `InferenceInput` has no `policyNote`, so this function never produces a Deck that `validateDeck` rejects for this.
  *
- * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
++
  * `INFERENCE_CANNOT_BE_OBSERVED` (provenance `observed`) / `INVALID_PROVENANCE` (not one of the five values,
  * `user-edited`, or a value-rule violation above; these inputs are disjoint, so their order is immaterial),
  * `EVIDENCE_REQUIRED`, `EVIDENCE_TOO_LONG`, `PROBABILITY_OUT_OF_RANGE` (`null`, `undefined`,
@@ -161,6 +172,9 @@ export function setInferred(deck: Deck, i: InferenceInput): Result<Deck> {
   if (!located.ok) return located;
   const free = checkActionIdFree(deck, i.actionId);
   if (!free.ok) return free;
+  if (lastApprovalState(deck) === "approved") {
+    return err(makeError("DECK_APPROVED", "Revoke approval before running inference."));
+  }
 
   const provenance = i.provenance;
   if (provenance === "observed") return err(makeError("INFERENCE_CANNOT_BE_OBSERVED"));

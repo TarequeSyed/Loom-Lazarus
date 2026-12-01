@@ -163,3 +163,14 @@ Verified record of how Kiro was used to build Loom Lazarus. Procedure: `.kiro/st
 | 3c2162b | e0193a8 |
 
 Earlier entries that mention `docs/PLAN.md` describe the plan as it was; that file is no longer in the repository.
+### 2026-11-27  Domain task 6 (core deck work) and the approval integrity amendment (interface 1.2.0, not yet re-frozen)
+- Surface: Kiro IDE, main session (single worker, as task 6 requires)
+- Steering: all always-included files; `restoration-principles.md` drove the approval fixes; `testing-standards.md` for the tests
+- Feature Spec: `card-domain-and-loom-engine` tasks 6.1 to 6.19 complete. Requirements amended (5.14 narrowed, 5.40 to 5.42, 13.30, `DECK_APPROVED` in 16.1), design amended (check order, undo approval rule, version 1.2.0), task 6.19 added
+- Hooks fired: "Protect .kiro from .gitignore" fired after many file saves in this session, not only `.gitignore` saves; every check found nothing under `.kiro` ignored. "Typecheck and test after task": not observed
+- MCP tools used: none
+- Bugfix Spec: none. The two defects were found by property tests before any release and fixed through a spec amendment
+- Tests: `npx vitest --run`: 25 files, 139 tests passed; `tsc --noEmit` clean. Properties 6 to 11, 25, 26 and 29 run with their register seeds. A generator probe over 300 decks produced 340 user edits, 517 inferences, 26 undos and 167 withdrawals, so the properties exercise real histories
+- Screenshots: none
+- Commits: this entry's commit
+- Decisions: Properties 8 and 26 found that an approved Deck could hold a value no one reviewed, in two ways: an inference on an approved Deck kept it approved, and an undo restored `approved` after a later action. The user approved the fix: `setInferred` returns new code `DECK_APPROVED` on an approved Deck, and undo restores `approved` only when its edit is still the latest entry and its `unapproved` record is the latest record. The exported `ErrorCode` union changed, so the interface is 1.2.0 and the surface snapshot was regenerated once (diff: the error-code union and the version only). The interface is NOT re-frozen: an independent review is required, and no review agent was available in this session.

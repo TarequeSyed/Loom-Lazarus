@@ -1,7 +1,7 @@
 // Single public export surface of the domain layer (Req 12.1).
 // Changing an exported signature after the interface freeze requires a spec update (Req 12.6).
 
-export const INTERFACE_VERSION = "1.1.0";
+export const INTERFACE_VERSION = "1.2.0";
 
 // Core types
 export type {

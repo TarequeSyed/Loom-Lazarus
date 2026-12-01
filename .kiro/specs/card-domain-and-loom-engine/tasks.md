@@ -206,73 +206,73 @@ Conventions for every task:
   - From this point `types.ts`, `result.ts`, `brand.ts`, `limits.ts`, `profile/*`, `index.ts` and all exported signatures change only through a spec update. Crew workers must not edit these files.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Core deck work (single worker, not split; blocks tasks 8 to 12)
+- [x] 6. Core deck work (single worker, not split; blocks tasks 8 to 12)
   - Files owned by this task: `card/card.ts`, `card/edit.ts`, `deck/deck.ts`, `deck/approval.ts`, `deck/validate.ts`, `deck/compare.ts`, `src/domain/__tests__/generators/deck.ts`, and the test files listed below (including `withdrawal.props.test.ts`, `withdrawalHistory.props.test.ts`, `withdrawalCorruption.props.test.ts` and `withdrawal.test.ts`).
   - Depends on: task 5 only.
-  - [ ] 6.1 Implement cards and the effective view
+  - [x] 6.1 Implement cards and the effective view
     - `createCard` (length must equal `readableCount`; this is the vision constructor: default seed gives `observed` when a raw value exists, else `ambiguous` with evidence "no observation", and in both cases `restorationConfidence: null` = not evaluated, never `0`), `getCell` (`UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`), `latestLiveEntry` (a `user-edit` not referenced by an `undo`, or an `inference` not referenced by a `withdrawal`; highest sequence wins) and `effectiveView` as a fold of history over `initial` (the `withdrawal` case restores value or absence, provenance, confidence and evidence from `restored`), exposing `restorationConfidence: number | null` and passing `null` through unchanged. Hole likelihood stays a separate field from Restoration_Confidence.
     - _Requirements: 3.2, 5.1, 5.2, 5.4, 5.30, 12.2, 12.3, 17.3, 17.4_
 
-  - [ ] 6.2 Implement deck construction and structure operations
+  - [x] 6.2 Implement deck construction and structure operations
     - `createDeck` (initial `unapproved` record, cause `init`), `reorderCards` (`INVALID_REORDER`), `insertCard`, `removeCard` (`DECK_SIZE_OUT_OF_RANGE` for the last card), `duplicateCard`, `getCellByCardAndIndex`. Each structure operation preserves surviving cells byte for byte (including a `null` Restoration_Confidence) and appends an `unapproved` record with the supplied `actionId`.
     - _Requirements: 6.1, 6.2, 6.7, 6.8, 6.9, 12.3, 17.4_
 
-  - [ ] 6.3 Implement user edit, undo and inference
+  - [x] 6.3 Implement user edit, undo and inference
     - `userEdit` with check order `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `EDIT_NOTE_REQUIRED`, `EVIDENCE_TOO_LONG`; sets provenance `user-edited`, never changes raw, Restoration_Confidence (including `null`) or Evidence; appends an `unapproved` record (cause `edit`) when the deck was approved.
     - `undoEdit` appends an `undo` entry referencing the reversed edit, restores value and provenance in the view, appends an approval record when the approval state differs from `approvalBefore`, and returns `NOTHING_TO_UNDO` otherwise. Undo covers user-edit entries only.
     - `setInferred` rejects `observed` (`INFERENCE_CANNOT_BE_OBSERVED`), unknown provenance and `user-edited` (`INVALID_PROVENANCE`), empty evidence (`EVIDENCE_REQUIRED`), over-length evidence, confidence that is `null`, `undefined`, not a number, `NaN`, an infinity or outside [0, 1] (`PROBABILITY_OUT_OF_RANGE`, Deck unchanged, because an inference is an evaluation), and overwriting an un-reversed user edit (`INVALID_EDIT`). Every accepted inference appends an `inference` entry whose `previous` holds the Previous_Fields (view before the call, including a `null` confidence and earlier evidence). `userEdit` and `undoEdit` never alter Restoration_Confidence, including `null`; `undoEdit` returns `NOTHING_TO_UNDO` when the latest entry is a `withdrawal`.
     - `withdrawInference` checks in fixed order and returns the first failure with the Deck unchanged: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `INVALID_EDIT` (latest Live_Entry is a `user-edit`), `NOTHING_TO_WITHDRAW` (no Live_Entry, or latest is not an `inference`). On success it appends one `withdrawal` entry (new action id, next entry sequence, `reverses` the inference action id, `restored` equal to that inference's `previous`), changes no other cell, leaves `raw` untouched, and appends an `unapproved` record with cause `withdrawal` and the same action id only when the Deck is `approved`. A `userEdit` after a withdrawal records the post-withdrawal value and provenance as earlier values; a `setInferred` after a withdrawal is accepted when no un-reversed user edit protects the cell. No operation reverses a withdrawal.
     - _Requirements: 5.5, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 5.17, 5.18, 5.18a, 5.19, 5.20, 5.26, 5.27, 5.28, 5.29, 5.30, 5.31, 5.32, 5.33, 17.4, 17.8_
 
-  - [ ] 6.4 Implement approval records and the ambiguous-as-down policy
+  - [x] 6.4 Implement approval records and the ambiguous-as-down policy
     - `requestApproval` (`UNRESOLVED_CELLS` listing up to 100 entries plus total; with the explicit policy each unresolved cell gets one inference entry with value 0, provenance `ambiguous`, copied confidence and evidence, a `previous` Previous_Fields, and `policyNote` in the entry (withdrawable by the same rules), not in Evidence; a copied `null` confidence stays `null`), `revokeApproval`, `currentApproval`, `approvalHistory`. Approval never changes Restoration_Confidence (including `null`), Evidence or raw observations.
     - _Requirements: 5.21, 5.22, 5.23, 5.24, 5.25, 17.4_
 
-  - [ ] 6.5 Implement deck validation
+  - [x] 6.5 Implement deck validation
     - `validateDeck`: collects up to 100 violations plus a total (`INVALID_DECK` wrapper), never modifies, repairs or defaults input. Covers deck size, unique card ids, cell counts, provenance rules, probability ranges, evidence length, `observed` without raw value, history sequence contiguity, undo references, approval sequence contiguity and unique action ids, unresolved cells in an approved deck, unsupported `schemaVersion`.
     - Confidence rules: `restorationConfidence` and inference `confidence` accept `null`, `0` and `1`; `-0.0001`, `1.0001`, `NaN`, `Infinity` and `-Infinity` give `PROBABILITY_OUT_OF_RANGE` naming the cell; an absent or `undefined` `restorationConfidence` gives `MISSING_REQUIRED_FIELD` with the cell path and is never treated as `null`; an inference entry with `confidence: null` is valid only when it carries a `policyNote`; a `previous` or `restored` object lacking `confidence` gives `MISSING_REQUIRED_FIELD` with its path and is never defaulted.
     - Withdrawal rules: each `withdrawal.reverses` must name an earlier `inference` entry of the same cell that no earlier `withdrawal` reverses (a missing id, a `user-edit` entry, an inference of another cell, a later entry or an already-withdrawn inference gives `INVALID_EDIT_HISTORY` with the path of the withdrawal entry); `withdrawal.restored` must equal the referenced inference's `previous` (mismatch is `INVALID_EDIT_HISTORY`); action id uniqueness and sequence consistency apply to withdrawal entries exactly as to other entries.
     - _Requirements: 1.4, 5.5, 5.6, 5.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.10, 6.11, 6.12, 7.13, 17.1, 17.2_
 
-  - [ ] 6.6 Implement comparison and the neutral damage hook
+  - [x] 6.6 Implement comparison and the neutral damage hook
     - `deckEquals`, `compareCells` (mismatch list capped at 1000, same profile id and card ids required) and `deriveDamagedDeck` that takes a caller-supplied `DamageFn` and `RandomFn`, visits cells in card then read order, builds a fresh `unapproved` deck, and defines no damage model and no randomness.
     - _Requirements: 12.5_
 
-  - [ ] 6.7 Add the deck generators
+  - [x] 6.7 Add the deck generators
     - Create `generators/deck.ts` with `arbCellSeed` (confidence drawn from `fc.oneof(fc.constant(null), fc.double({ min: 0, max: 1, noNaN: true }))` with `null`, `0` and `1` over-represented; numeric-only for inferred provenance), `arbDeck` (history and approvals built only through public operations with unique action ids), `arbApprovedDeck`, `arbInferenceInput`, `arbOp` (edit, undo, inference and withdrawal operations with unique action ids and occasional invalid inputs, applied only through public functions), `arbWithdrawalCorruption` (enumerated list tagged with the expected code: missing, wrong-kind, other-cell, later and already-withdrawn `reverses`; altered `restored`; duplicate action id; bad sequence), `arbColourLayer` (valid layers, shared with later tasks), `arbCorruption` (the enumerated corruption list, each tagged with its expected code, including non-finite or out-of-range confidence and a missing or `undefined` `restorationConfidence`).
     - _Requirements: 13.2, 13.3, 13.25, 17.6_
 
-  - [ ]* 6.8 Write property test for invalid decks
+  - [x]* 6.8 Write property test for invalid decks
     - **Property 6: Invalid decks and profiles are rejected, unmodified and unrepaired**
     - **Validates: Requirements 1.4, 1.7, 2.4, 2.11, 2.12, 5.5, 5.6, 5.7, 7.13, 17.1, 17.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.10, 14.5, 13.11**
     - Seed `SEED_P6`, 300 runs. File: `src/domain/__tests__/validate.props.test.ts`.
 
-  - [ ]* 6.9 Write property test for edit then undo
+  - [x]* 6.9 Write property test for edit then undo
     - **Property 7: A user edit followed by its undo restores the effective view**
     - **Validates: Requirements 5.8, 5.9, 5.12, 5.13, 5.14, 13.12, 17.4**
     - Seed `SEED_P7`, 200 runs; confidences include `null`, which must stay `null` throughout. File: `src/domain/__tests__/editUndo.props.test.ts`.
 
-  - [ ]* 6.10 Write property test for append-only history
+  - [x]* 6.10 Write property test for append-only history
     - **Property 8: History is append-only and the effective view equals the fold**
     - **Validates: Requirements 5.13, 5.14, 5.15, 5.16, 6.5, 6.6, 13.17**
     - Seed `SEED_P8`, 150 runs, operation lists of 0 to 20. File: `src/domain/__tests__/history.props.test.ts`.
 
-  - [ ]* 6.11 Write property test for inference rules
+  - [x]* 6.11 Write property test for inference rules
     - **Property 9: Inference rules and value invariants**
     - **Validates: Requirements 5.1, 5.3, 5.4, 5.5, 5.7, 5.11, 5.17, 5.18, 5.18a, 5.19, 13.13, 17.7**
     - Seed `SEED_P9`, 200 runs; includes `null`, `undefined`, `NaN`, infinity and out-of-range confidence inputs to `setInferred`. File: `src/domain/__tests__/inference.props.test.ts`.
 
-  - [ ]* 6.12 Write property test for approval audit trail
+  - [x]* 6.12 Write property test for approval audit trail
     - **Property 10: Approval is an append-only audit trail**
     - **Validates: Requirements 5.2, 5.21, 5.22, 5.23, 5.24, 5.25**
     - Seed `SEED_P10`, 150 runs, operation lists of 0 to 10. File: `src/domain/__tests__/approval.props.test.ts`.
 
-  - [ ]* 6.13 Write property test for structure operations
+  - [x]* 6.13 Write property test for structure operations
     - **Property 11: Structure operations preserve cells and clear approval**
     - **Validates: Requirements 6.7, 6.8**
     - Seed `SEED_P11`, 150 runs. File: `src/domain/__tests__/structure.props.test.ts`.
 
-  - [ ]* 6.14 Write core unit and example tests
+  - [x]* 6.14 Write core unit and example tests
     - Reserved-position write path: addressing a reserved grid position through `gridToReadIndex` yields `RESERVED_POSITION` and the Card is unchanged (completes Property 2); a Card and Deck created under a profile with replaced reserved positions validate and approve (completes Property 3).
     - Second undo on the same cell returns `NOTHING_TO_UNDO`; undo of an edit made on an approved deck restores `approved` through a new record; `UNRESOLVED_CELLS` is capped at 100 with a correct total; `UNKNOWN_CARD`; `DUPLICATE_ACTION_ID`; `EDIT_NOTE_REQUIRED`; `EVIDENCE_TOO_LONG` at 1,000 and 1,001 characters; `DECK_SIZE_OUT_OF_RANGE` at 10,000 and 10,001 cards.
     - Confidence boundary examples (Req 17.1, 17.2, 17.7), explicit seed where generated: validator accepts `null`, `0`, `1` and returns `PROBABILITY_OUT_OF_RANGE` for `-0.0001`, `1.0001`, `NaN`, `Infinity`, `-Infinity`; a cell with the field absent or `undefined` returns `MISSING_REQUIRED_FIELD` naming the cell path and is not treated as `null`; `setInferred` with `confidence: null` returns `PROBABILITY_OUT_OF_RANGE` and the Deck equals its copy; `createCard` from vision-style seeds gives every cell `restorationConfidence: null`; user edit, undo, approval (with and without policy) and structure operations leave `null` and `0` unchanged and distinct; `effectiveView` type is `number | null`.
@@ -280,25 +280,30 @@ Conventions for every task:
     - Files owned: `src/domain/__tests__/core.test.ts`.
     - _Requirements: 3.5, 5.10, 5.11, 5.14, 5.15, 5.20, 5.18a, 5.23, 6.2, 7.13, 12.2, 12.5, 13.5, 13.16, 17.1, 17.2, 17.3, 17.4, 17.7_
 
-  - [ ]* 6.15 Write property test for withdrawal restoring the effective view
+  - [x]* 6.15 Write property test for withdrawal restoring the effective view
     - **Property 25: Withdrawal restores the Effective_View exactly**
     - **Validates: Requirements 5.26, 5.27, 5.29, 5.30, 5.31, 13.21, 17.8**
     - Seed `SEED_P25`, 200 runs, 1 to 3 cards, null-biased confidences, a cell given an inference by `setInferred`, approved and unapproved variants; `null` must stay `null` and the approval list gains exactly one `withdrawal`-cause record only when the Deck was approved. File: `src/domain/__tests__/withdrawal.props.test.ts`.
 
-  - [ ]* 6.16 Write property test for append-only history with withdrawals
+  - [x]* 6.16 Write property test for append-only history with withdrawals
     - **Property 26: History stays append-only and folds correctly with withdrawals**
     - **Validates: Requirements 5.28, 5.29, 5.32, 5.33, 6.11, 13.22**
     - Seed `SEED_P26`, 150 runs, operation lists of 0 to 20 from `arbOp` (edit, undo, infer, withdraw). File: `src/domain/__tests__/withdrawalHistory.props.test.ts`.
 
-  - [ ]* 6.17 Write property test for corrupted withdrawal entries
+  - [x]* 6.17 Write property test for corrupted withdrawal entries
     - **Property 29: Corrupted withdrawal entries are rejected**
     - **Validates: Requirements 6.11, 6.12, 13.25**
     - Seed `SEED_P29`, 200 runs, `arbDeck` with at least one withdrawal entry then one corruption from `arbWithdrawalCorruption`; input deeply equal to its pre-validation copy. File: `src/domain/__tests__/withdrawalCorruption.props.test.ts`.
 
-  - [ ]* 6.18 Write withdrawal example tests
+  - [x]* 6.18 Write withdrawal example tests
     - A second `withdrawInference` on the same single inference returns `NOTHING_TO_WITHDRAW`; withdrawal beneath an un-reversed user edit returns `INVALID_EDIT`; withdrawal after that user edit was undone succeeds; `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE` and `DUPLICATE_ACTION_ID` are returned in that order before `INVALID_EDIT` and `NOTHING_TO_WITHDRAW`; an approved Deck becomes `unapproved` with cause `withdrawal` and an unapproved Deck gains no record; a previous `null` confidence is restored as `null`; `undoEdit` after a withdrawal returns `NOTHING_TO_UNDO`; a new inference after a withdrawal is accepted; validator cases for a withdrawal with a missing `confidence` in `restored`.
     - Files owned: `src/domain/__tests__/withdrawal.test.ts`.
     - _Requirements: 5.26, 5.28, 5.29, 5.30, 5.31, 5.32, 5.33, 6.11, 6.12, 13.23, 17.8_
+  - [x] 6.19 Apply the approval integrity amendment (interface 1.2.0)
+    - Add `DECK_APPROVED` to `ERROR_CODES` and `ERROR_MESSAGES` in `result.ts`. In `card/edit.ts`, `setInferred` returns `DECK_APPROVED` after `DUPLICATE_ACTION_ID` when the Deck is approved, and `undoEdit` restores `approved` only when the reversed edit is the latest entry and its `unapproved` record is the latest record (otherwise the Deck stays `unapproved`). Bump `INTERFACE_VERSION` to `"1.2.0"` in `index.ts`, regenerate the surface snapshot once (explicit opt-in, outside CI) and add the example tests of Req 13.30 to `core.test.ts`.
+    - This changes the frozen interface (tag `domain-freeze-1.1.0`): an independent review must PASS before the interface is re-frozen as 1.2.0.
+    - Files owned: `result.ts`, `card/edit.ts`, `index.ts`, `src/domain/__tests__/surface.snapshot.json`, `src/domain/__tests__/core.test.ts`.
+    - _Requirements: 5.14, 5.40, 5.41, 5.42, 12.6, 13.30, 16.1_
 
 - [ ] 7. Checkpoint - Core deck work merged
   - Ensure all tests pass, ask the user if questions arise.
@@ -583,7 +588,7 @@ Conventions for every task:
     { "id": 13, "tasks": ["6.2", "6.3"] },
     { "id": 14, "tasks": ["6.4", "6.5", "6.6"] },
     { "id": 15, "tasks": ["6.7"] },
-    { "id": 16, "tasks": ["6.8", "6.9", "6.10", "6.11", "6.12", "6.13", "6.14", "6.15", "6.16", "6.17", "6.18"] },
+    { "id": 16, "tasks": ["6.8", "6.9", "6.10", "6.11", "6.12", "6.13", "6.14", "6.19", "6.15", "6.16", "6.17", "6.18"] },
     { "id": 17, "tasks": ["7"] },
     { "id": 18, "tasks": ["8.1", "8.2", "9.1", "10.1", "11.1", "12.1", "12.2", "12.3", "12.4"] },
     { "id": 19, "tasks": ["8.3", "8.4", "8.5", "8.6", "9.2", "10.2", "11.2", "11.3"] },
