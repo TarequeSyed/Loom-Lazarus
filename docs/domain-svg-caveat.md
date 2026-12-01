@@ -8,8 +8,8 @@ The sentence above is the exported constant `SVG_CAVEAT` (`src/domain/svg/export
 
 ## What this means
 
-- The SVG is a documentation drawing of a card. It is not a cutting file and not a machine file. The export does not call itself laser-ready, cut-ready or machine-ready.
-- The GarA-n profile declares no physical dimensions (assumption A9). Export in `mm` fails with `PHYSICAL_DIMENSIONS_UNAVAILABLE`. Export in `px` uses an explicit scale and is a drawing of grid positions only.
+- The SVG is a documentation drawing of a card. It is not a cutting file and not a machine file. The export makes no claim that it is ready for cutting or for any machine.
+- The Garín profile declares no physical dimensions (assumption A9). Export in `mm` fails with `PHYSICAL_DIMENSIONS_UNAVAILABLE`. Export in `px` uses an explicit scale and is a drawing of grid positions only.
 - The positions of the eight reserved elements are a placeholder inferred from the 51 x 8 grid geometry (assumption A1, unverified). They are labelled "inferred location" in the SVG.
 - The SVG metadata records the profile identifier, scale, unit and the verification status and basis of the geometry fields.
 - Cards of an unapproved deck are marked "unapproved". Inferred cells are labelled as inferred.

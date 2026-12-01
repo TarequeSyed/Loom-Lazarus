@@ -156,7 +156,7 @@ describe("decodeCard and the interpreter row (Req 8.1, 8.2, 8.9, 14.6, 14.7, 8.7
 });
 
 describe("fabricCoordinate agrees with hookWarpIndices (completes Property 4; Req 4.7)", () => {
-  const profiles: [string, MachineProfile][] = [["TINY", TINY], ["GarÃ­n", GARIN_PROFILE]];
+  const profiles: [string, MachineProfile][] = [["TINY", TINY], ["Garín", GARIN_PROFILE]];
   for (const [name, profile] of profiles) {
     for (const mapping of ["contiguous-visualization", "repeat"] as const) {
       for (const mirror of ["none", "mirrored"] as const) {
@@ -196,8 +196,8 @@ describe("fabricCoordinate agrees with hookWarpIndices (completes Property 4; Re
   });
 });
 
-describe("fabric cap examples for the GarÃ­n profile (Req 8.11, 14.10, 14.11)", () => {
-  /** Sparse approved GarÃ­n deck: card p lifts hook p mod 400 only. Cards are built once and shared. */
+describe("fabric cap examples for the Garín profile (Req 8.11, 14.10, 14.11)", () => {
+  /** Sparse approved Garín deck: card p lifts hook p mod 400 only. Cards are built once and shared. */
   const cardCache: Card[] = [];
   function garinDeck(passes: number): Deck {
     for (let p = cardCache.length; p < passes; p += 1) {
@@ -516,5 +516,27 @@ describe("a second profile weaves with no code change (5 x 3, 1 reserved)", () =
     expect(state.fabric.rows).toHaveLength(2);
     expect(state.fabric.rows[0]?.liftedHooks).toHaveLength(7);
     expect(state.fabric.rows[0]?.liftedWarpIndices).toHaveLength(14);
+  });
+});
+// Review Group B (2026-12-01-group-b-loom.md) NB-1: the configuration snapshot covers nested fields.
+describe("configuration snapshot at create (Req 9.1)", () => {
+  // Precondition: an approved TINY deck of three cards and a valid configuration with a colour layer.
+  it("a later change to the caller's colour layer does not reach the state", () => {
+    const deck = tinyApproved(ROWS);
+    const own = cfgFor(TINY, 2, "repeat", "none", {
+      schemaVersion: 1,
+      label: "user-supplied colour layer (not stored on punched cards)",
+      passColours: [],
+      warpColours: [],
+      defaultWeftColour: "#000000",
+      defaultWarpColour: "#ffffff",
+    });
+    const s = must(create(deck, own));
+    const before = structuredClone(s);
+    const layer = own.colourLayer as unknown as { defaultWeftColour: string; passColours: { passIndex: number; colour: string }[] };
+    layer.defaultWeftColour = "#999999";
+    layer.passColours.push({ passIndex: 0, colour: "#123456" });
+    expect(s).toStrictEqual(before);
+    expect(must(step(s)).fabric.colours).toStrictEqual(must(step(must(create(deck, before.config)))).fabric.colours);
   });
 });

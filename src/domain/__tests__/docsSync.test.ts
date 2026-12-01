@@ -108,3 +108,30 @@ describe("docs/domain-session-log.md and docs/domain-assumptions.md", () => {
     for (let n = 1; n <= 5; n++) expect(text, `Q${n}`).toMatch(new RegExp(`^\\| Q${n} \\|`, "m"));
   });
 });
+// Review Group B (2026-12-01-group-b-svg-docs.md) N-4, N-6 and N-11: honesty statements and credits.
+describe("honesty statements and credits in the domain docs", () => {
+  const DOCS = ["domain-errors.md", "domain-loom.md", "domain-svg-caveat.md", "domain-session-log.md", "domain-assumptions.md"];
+  const FORBIDDEN = [["laser", "ready"], ["cut", "ready"], ["machine", "ready"]].map((p) => p.join("-"));
+  // Precondition: the five domain documents exist under docs/.
+  it("no domain doc uses the forbidden readiness words", () => {
+    for (const name of DOCS) {
+      const text = readDoc(name).toLowerCase();
+      for (const word of FORBIDDEN) expect(text.includes(word), `${name}: ${word}`).toBe(false);
+    }
+  });
+  it("the assumptions doc states that no assumption is verified and the dataset licence is unchecked", () => {
+    const text = readDoc("domain-assumptions.md");
+    expect(text).toContain("None of the assumptions A1 to A11 is verified against the paper.");
+    expect(text).toMatch(/^\| A10 \|[^\n]*unchecked/m);
+    expect(text).toContain("dataset are unchecked");
+  });
+  it("credits the paper and spells the format name correctly", () => {
+    for (const name of ["domain-loom.md", "domain-svg-caveat.md", "domain-assumptions.md"]) {
+      const text = readDoc(name);
+      expect(text, name).toContain("Rodas Lorente et al. (2025)");
+      expect(text, name).toContain("https://doi.org/10.1007/s11042-025-20917-9");
+      expect(text, name).toContain("Gar\u00edn");
+      expect(text, name).not.toContain("GarA-n");
+    }
+  });
+});

@@ -4,6 +4,7 @@ import type { Bitmap } from "../bitmap/bitmapToDeck";
 import { validateDeck } from "../deck/validate";
 import type { MachineProfile } from "../profile/machineProfile";
 import { TINY, must } from "./exampleSupport";
+import { uniformProfile } from "./generators/loom";
 import { cloneBefore, deepFreeze } from "./helpers";
 
 const OPTIONS = { cardIdPrefix: "bm", actionId: "init-1" };
@@ -114,5 +115,22 @@ describe("bitmapToDeck", () => {
     expect(fail(bitmapToDeck([[7, 7]], THREE, OPTIONS)).code).toBe("BITMAP_WIDTH_UNSUPPORTED");
     // Too-wide profile and empty rows: width wins over the first row's content.
     expect(fail(bitmapToDeck([[7]], WIDE, OPTIONS)).code).toBe("BITMAP_WIDTH_UNSUPPORTED");
+  });
+});
+// Review Group B (2026-12-01-group-b-deckjson-bitmap.md) N-2 and N-3.
+describe("bitmap boundaries found in review", () => {
+  // Precondition: a profile with exactly 2,048 readable positions (256 x 8, none reserved) and one all-zero row.
+  it("accepts readableCount of exactly 2,048", () => {
+    const profile = uniformProfile(256, 8);
+    expect(profile.readableCount).toBe(2048);
+    const deck = must(bitmapToDeck([Array.from({ length: 2048 }, () => 0)], profile, { cardIdPrefix: "bm", actionId: "a1" as never }));
+    expect(validateDeck(deck).ok).toBe(true);
+  });
+  // Precondition: the TINY profile (2 readable positions) and a bitmap whose first bit is -0.
+  it("stores a -0 bit as +0", () => {
+    const deck = must(bitmapToDeck([[-0, 1]], TINY, { cardIdPrefix: "bm", actionId: "a1" as never }));
+    const cell = deck.cards[0]!.cells[0]!;
+    expect(Object.is(cell.raw.value, 0)).toBe(true);
+    expect(Object.is(cell.initial.effectiveValue, 0)).toBe(true);
   });
 });

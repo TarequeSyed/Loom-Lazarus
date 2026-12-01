@@ -1,5 +1,7 @@
 # Session log and deterministic replay
 
+**Status:** this document states the session-log contract of interface 1.2.0. Recording, replay, the digest and the session serializer are not implemented yet (task 14). Until then their functions throw `NotImplementedError`.
+
 Interface version 1.2.0. A session log records the actions that took a deck from its initial state to its current state. Replaying the log with the same pure functions gives the same states.
 
 ## Schema
@@ -64,7 +66,7 @@ Replay returns the initial state followed by one state per action. It never retu
 
 ## State digest: `fnv1a-64-v1`
 
-- The digest is a 64-bit FNV-1a hash over the UTF-8 bytes of the canonical JSON of `{ deck, simulation? }`. It is written as 16 lowercase hex characters. The canonical text includes its trailing `\n`.
+- The digest is a 64-bit FNV-1a hash over the UTF-8 bytes of the canonical JSON of `{ deck, simulation? }`. It is written as 16 lowercase hex characters. The shared canonical writer always ends its text with one `\n`, so the hashed bytes include it.
 - In the digested form, the simulation's deck snapshot is replaced by its own `deckDigest`. The stored simulation state keeps the full deck.
 - A `null` confidence and a `0` confidence give different digests.
 - **The digest is a deterministic, non-cryptographic checksum.** It detects accidental corruption and replay divergence. It is never tamper-proof. Anyone who edits a log can recompute the digests. It does not show that a person reviewed a deck, and it does not authenticate who wrote the log.

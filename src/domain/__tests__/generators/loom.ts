@@ -175,7 +175,7 @@ export function arbApprovedRun(minCards: number, maxCards: number): fc.Arbitrary
   return arbApprovedDeckOf(minCards, maxCards).chain((deck) => arbConfig(deck.profile).map((cfg) => ({ deck, cfg })));
 }
 
-/** A profile with `rows` x `columns` readable positions and no reserved ones (GarÃ­n fields otherwise). */
+/** A profile with `rows` x `columns` readable positions and no reserved ones (Garín fields otherwise). */
 export function uniformProfile(rows: number, columns: number): MachineProfile {
   return {
     ...GARIN_PROFILE,

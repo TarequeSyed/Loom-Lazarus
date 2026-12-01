@@ -15,7 +15,9 @@ function must<T>(r: { readonly ok: boolean; readonly value?: T; readonly error?:
 /** A seek target: integers around [0, 15] including out-of-range ones, and any double (NaN, infinities, fractions). */
 const arbTarget = fc.oneof(fc.integer({ min: -5, max: 20 }), fc.double());
 
-describe("Property 15: stepping, seeking and runToEnd agree", () => {
+// The timeout is raised because the full suite runs files in parallel; under load P15 exceeded the 5 s default
+// (review 2026-12-01-group-b-deckjson-bitmap.md, N-6). The run count is unchanged.
+describe("Property 15: stepping, seeking and runToEnd agree", { timeout: 60_000 }, () => {
   // Precondition: an approved Deck of 1 to 12 cards (arbApprovedRun) and a valid configuration; `stage` is a number
   // of steps taken before the seek (reduced modulo passCount + 1); the seek target is an integer in [-5, 20] or any
   // double. Seed SEED_P15, 100 runs.

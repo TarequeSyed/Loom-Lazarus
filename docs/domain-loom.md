@@ -6,9 +6,9 @@ Interface version 1.2.0. This is an educational simulation, not a statement abou
 
 The sentence above is `SIMULATION_DISCLAIMER` (`src/domain/loom/disclaimer.ts`). Every simulation state and every fabric result carries it. A test checks that this file contains the constant exactly.
 
-The card format is the GarA-n card format described in Rodas Lorente et al. (2025), https://doi.org/10.1007/s11042-025-20917-9. It is not a general Jacquard standard. The values below are working assumptions. Every one of them is unverified against the paper unless this file says otherwise. None is said to be verified. See `docs/domain-assumptions.md` for A1 to A11.
+The card format is the Garín card format described in Rodas Lorente et al. (2025), https://doi.org/10.1007/s11042-025-20917-9. It is not a general Jacquard standard. The values below are working assumptions. Every one of them is unverified against the paper unless this file says otherwise. None is said to be verified. See `docs/domain-assumptions.md` for A1 to A11.
 
-## 1. Read order for GarA-n
+## 1. Read order for Garín
 
 - The grid has 51 rows and 8 columns (408 positions). Eight positions are reserved and 400 are readable.
 - The working read order is column by column, starting at the rightmost column, bottom-up inside a column, with reserved positions skipped. Read indices run from 0 to 399.
@@ -19,7 +19,7 @@ The card format is the GarA-n card format described in Rodas Lorente et al. (202
 
 ## 2. Hook mappings
 
-The loom configuration must name one mapping. There is no default (`HOOK_MAPPING_NOT_CONFIGURED`). `t` is threads per hook, `h` is the hook (read) index and `readableCount` is 400 for GarA-n.
+The loom configuration must name one mapping. There is no default (`HOOK_MAPPING_NOT_CONFIGURED`). `t` is threads per hook, `h` is the hook (read) index and `readableCount` is 400 for Garín.
 
 | Mapping | Warp indices driven by hook `h` | Standing |
 |---------|--------------------------------|----------|
@@ -38,7 +38,7 @@ The loom configuration must name one mapping. There is no default (`HOOK_MAPPING
 
 ## 4. Threads-per-hook consequences
 
-The fabric cap is 4,000,000 cells (warp threads times passes). One card is one pass (assumption A8, unverified). Threads-per-hook is an integer from 1 to 64. The default of 16 in the GarA-n profile is unverified (assumption A5).
+The fabric cap is 4,000,000 cells (warp threads times passes). One card is one pass (assumption A8, unverified). Threads-per-hook is an integer from 1 to 64. The default of 16 in the Garín profile is unverified (assumption A5).
 
 | Threads per hook | Warp threads (400 x t) | Maximum passes (4,000,000 / warps, rounded down) |
 |-----------------:|-----------------------:|-------------------------------------------------:|

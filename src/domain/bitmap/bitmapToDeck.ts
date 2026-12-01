@@ -85,10 +85,11 @@ export function bitmapToDeck(
   const cards: Card[] = [];
   for (let r = 0; r < height; r += 1) {
     const row = bitmap[r] ?? [];
-    const seeds: CellSeed[] = row.map((bit) => ({
-      raw: { value: bit as 0 | 1 },
-      initial: { provenance: "observed", effectiveValue: bit as 0 | 1, evidence: BITMAP_EVIDENCE },
-    }));
+    const seeds: CellSeed[] = row.map((bit) => {
+      // -0 passes the binary check (-0 === 0); store +0 so the Deck round-trips through JSON unchanged.
+      const value: 0 | 1 = bit === 1 ? 1 : 0;
+      return { raw: { value }, initial: { provenance: "observed", effectiveValue: value, evidence: BITMAP_EVIDENCE } };
+    });
     const card = createCard(profile, `${options.cardIdPrefix}-${String(r).padStart(ROW_DIGITS, "0")}`, seeds);
     if (!card.ok) return card;
     // createCard assigns null confidence (nothing evaluated). A supplied bitmap is ground truth: confidence 1.

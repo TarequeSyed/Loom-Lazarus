@@ -138,6 +138,15 @@ describe("Property 21: SVG export", () => {
           expect(text.includes('geometry="schematic-grid"')).toBe(options.unit === "px");
           // One element per lifted readable cell, reserved elements identified separately.
           expect(count(text, 'class="lifted')).toBe(cardsLifted(indexes));
+          // No other circles (review 2026-12-01-group-b-svg-docs.md, B-1): every circle is a lifted cell, a reserved
+          // element, or an inferred cell that is not lifted.
+          expect(text).not.toMatch(/class="(down|unresolved)"/);
+          expect(count(text, "<circle")).toBe(
+            cardsLifted(indexes) +
+              count(text, 'class="reserved"') +
+              count(text, 'class="down inferred"') +
+              count(text, 'class="unresolved inferred"'),
+          );
           expect(count(text, 'class="reserved"')).toBe(indexes.length * profile.reservedPositions.length);
           // Approval marker (Req 11.7).
           expect(count(text, ">unapproved</text>")).toBe(approval === "unapproved" ? indexes.length : 0);

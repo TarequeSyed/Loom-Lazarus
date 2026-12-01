@@ -220,6 +220,8 @@ describe("content", () => {
     if (!r.ok) return;
     // Card a: read indexes 0 and 2 are lifted, 4 is inferred lifted. Card b has none.
     expect(count(r.value, 'class="lifted')).toBe(3);
+    // B-1 (review 2026-12-01-group-b-svg-docs.md): no circle for an observed down cell.
+    expect(r.value).not.toMatch(/class="(down|unresolved)"/);
     expect(r.value).toContain('id="c0-reserved-1-1" class="reserved"');
     expect(r.value).toContain('id="c1-reserved-1-1" class="reserved"');
   });

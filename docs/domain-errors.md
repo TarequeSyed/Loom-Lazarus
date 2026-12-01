@@ -54,7 +54,7 @@ This file lists every error code of the card domain library (`ERROR_CODES` in `s
 | `INVALID_COLOUR_LAYER` | The colour layer is invalid. | A weft colour layer has a bad structure, or lacks a colour for a thread or pass that has no default. |
 | `ALREADY_COMPLETE` | The simulation is already complete. | `step` was called on a simulation whose status is `complete`. |
 | `PAUSED` | The simulation is paused. | `step` was called on a simulation whose status is `paused`. |
-| `SEEK_OUT_OF_RANGE` | The seek target is outside the pass range. | A pass index given to `seek` or to a conversion is not an integer in 0 to the pass count. |
+| `SEEK_OUT_OF_RANGE` | The seek target is outside the pass range. | The target of `seek` is not an integer in 0 to `passCount`, the pass index of `passResult` is not an integer in 0 to `passCount - 1`, or the pass index given to `fabricCoordinate` is not a non-negative integer. |
 | `BITMAP_WIDTH_UNSUPPORTED` | The bitmap width is not supported. | The bitmap width differs from `readableCount`, or the profile's `readableCount` is above 2,048. The converter does not crop, pad or scale. |
 | `BITMAP_HEIGHT_UNSUPPORTED` | The bitmap height is not supported. | The bitmap has no rows or more than 10,000 rows. |
 | `BITMAP_NOT_BINARY` | The bitmap contains values other than 0 and 1. | A bitmap value is not 0 or 1, or the rows have unequal lengths. The error names the first row and column. |
