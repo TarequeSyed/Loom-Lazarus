@@ -128,3 +128,22 @@ describe("observed cells are protected from inference (Req 5.36 to 5.38, 13.27)"
     expect(codeOf(setInferred(deck, input("repeat-inferred")))).toBe("ok");
   });
 });
+
+describe("undo after a re-approval (Req 5.41, review N-3 item 7)", () => {
+  it("edit on an approved deck, approve again, then undo the edit: the deck ends unapproved and valid", () => {
+    let deck = must(requestApproval(must(createDeck(TINY, [must(createCard(TINY, "c0", observed(2)))], "init")), { actionId: "a1" }));
+    deck = must(userEdit(deck, { cardId: "c0", readIndex: 0, value: 0, editNote: "checked", actionId: "e1" }));
+    deck = must(requestApproval(deck, { actionId: "a2" }));
+    expect(currentApproval(deck)).toBe("approved");
+    deck = must(undoEdit(deck, { cardId: "c0", readIndex: 0, actionId: "u1" }));
+    expect(currentApproval(deck)).toBe("unapproved");
+    expect(deck.approvals.map((r) => `${r.cause}:${r.state}`)).toStrictEqual([
+      "init:unapproved",
+      "approve:approved",
+      "edit:unapproved",
+      "approve:approved",
+      "undo:unapproved",
+    ]);
+    expect(validateDeck(deck).ok).toBe(true);
+  });
+});

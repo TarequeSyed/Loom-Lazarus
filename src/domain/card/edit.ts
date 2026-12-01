@@ -54,7 +54,7 @@ function previousFieldsOf(view: EffectiveView): PreviousFields {
  * On an approved deck an `unapproved` record (cause `edit`, same actionId) is also appended.
  *
  * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`,
- * `EDIT_NOTE_REQUIRED` (empty note), `EVIDENCE_TOO_LONG` (note over 1,000 characters).
+ * `EDIT_NOTE_REQUIRED` (empty or whitespace-only note, Req 5.10), `EVIDENCE_TOO_LONG` (note over 1,000 characters).
  */
 export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
   const located = locateCell(deck, i.cardId, i.readIndex);

@@ -185,3 +185,14 @@ Earlier entries that mention `docs/PLAN.md` describe the plan as it was; that fi
 - Screenshots: none
 - Commits: this entry's commit; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0.md`
 - Decisions (approved by the user): `removeCard` refuses a card with history; `requestApproval` checks the policy note and validates before approving; `createDeck` and `insertCard` validate their result; imported approval records are not evidence of review, so the loom and SVG entry points re-validate before honouring approval and `importDeckJson` reports `approvalImported` for the UI (cryptographic verification deferred and documented). Eight functions now return `ReportedError`; the surface snapshot changed in exactly those eight plus `ImportedDeck`. The interface is still not frozen: a second Crew review follows.
+### 2026-11-27  Second independent Kiro Crew review of domain interface 1.2.0: FAIL on a documentation defect, then fixes
+- Surface: Kiro Crew, one `kirocrew-worker` sub-agent (id `d304f3619d93902b`) dispatched from the Kiro IDE session through `spawn_sub_agents`; transcript at `~/.kiro/crew/subagents/d304f3619d93902b/result.txt` (local)
+- Steering: all always-included files
+- Feature Spec: `card-domain-and-loom-engine`; "Review 1.2.0 round 2 resolutions" added to requirements and design
+- Hooks fired: "Protect .kiro from .gitignore" after every file save; nothing under `.kiro` ignored. "Typecheck and test after task": not observed
+- MCP tools used: `kirocrew-core` `spawn_sub_agents`
+- Bugfix Spec: none
+- Tests: the reviewer marked B-1, B-2, B-3, G-1, G-2 resolved and G-3 accepted by the spec. Its adversarial search made 48,000 public call attempts (14,663 successful) and reached 3,252 approved Decks; none failed `validateDeck` and none held a value that differed from its last approval. It also mutated the implementation one line at a time: the mutants that Properties 6, 10 and 11 target all fail the suite; two survive (a Property 29 isolation gap and an unreachable redundant guard). Blocking R2-1: the `runToEnd` TSDoc omitted `INVALID_DECK`. After the fixes: `tsc --noEmit` clean, 26 files and 157 tests passed, surface snapshot unchanged
+- Screenshots: none
+- Commits: this entry's commit; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r2.md`
+- Decisions: R2-1 fixed in TSDoc; R2-2 design paragraphs aligned with the S-8 rows and stale Q3 marked resolved; R2-3 Req 8.19 says fresh validation precedes every other check; G-4 seed register row added; one missing example (edit, re-approve, undo) added. Known non-blocking limits recorded in the review: malformed hand-built cards without `cells` throw instead of returning `INVALID_DECK`; at the 10,000-card limit, `insertCard` and `requestApproval` take about 4.7 seconds because they validate the whole Deck. A third review follows before the freeze.

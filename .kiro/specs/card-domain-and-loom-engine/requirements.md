@@ -261,7 +261,7 @@ The library imports nothing from `src/vision`, `src/restore`, `src/benchmark`, `
 16. THE Card_Domain_Library SHALL attach the educational-simulation disclaimer text to every Simulation_State and every Fabric_Buffer result: "Educational Jacquard-inspired simulation. Not compatible with, and does not drive, physical looms."
 17. IF the mirror orientation supplied is not among the options the Machine_Profile permits, THEN THE Interpreter SHALL return error `UNSUPPORTED_MIRROR`.
 18. THE Interpreter SHALL check preconditions in this fixed order and return the first failure: Loom_Configuration validity, Deck approval, unresolved Cells, fabric size, colour layer.
-19. WHEN `create`, `runToEnd` or `passResult` is called, THE Card_Domain_Library SHALL run `validateDeck` on the Deck before honouring its Approval_State, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report and produce no state, row or Fabric_Buffer. This check precedes `DECK_NOT_APPROVED`, so an imported or hand-built approval record never authorizes execution without fresh validation.
+19. WHEN `create`, `runToEnd` or `passResult` is called, THE Card_Domain_Library SHALL run `validateDeck` on the Deck before honouring its Approval_State, and IF it fails, THEN SHALL return `INVALID_DECK` with the violation report and produce no state, row or Fabric_Buffer. This check precedes every other check of these functions, including the configuration checks and `DECK_NOT_APPROVED`, so an imported or hand-built approval record never authorizes execution without fresh validation.
 
 ### Requirement 9: Pure step, pause, seek and reset
 
@@ -549,3 +549,6 @@ Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0.md`, run as an indepe
 | Test gaps N-3 | Strengthened properties and examples | Req 13.31 |
 
 These changes widen the error type of eight functions to `ReportedError`. Interface 1.2.0 was not frozen, so this is a pre-freeze correction and the version stays 1.2.0.
+
+### Review 1.2.0 round 2 resolutions (interface version 1.2.0)
+Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r2.md` (independent Kiro Crew worker, verdict FAIL on R2-1, a TSDoc defect). R2-3: Req 8.19 now states that fresh validation precedes every other check of the execution entry points, matching the design's S-8 row. No other requirement changes.

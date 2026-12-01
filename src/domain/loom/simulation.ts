@@ -58,7 +58,8 @@ export function reset(s: SimulationState): SimulationState {
 /**
  * `create` followed by steps to completion.
  *
- * Errors: exactly the codes of `create`, in the same order (`INVALID_FORMAT`, `INVALID_THREADS_PER_HOOK`,
+ * Errors: exactly the codes of `create`, in the same order (`INVALID_DECK` (fresh `validateDeck`, Req 8.19),
+ * `INVALID_FORMAT`, `INVALID_THREADS_PER_HOOK`,
  * `HOOK_MAPPING_NOT_CONFIGURED`, `UNSUPPORTED_HOOK_MAPPING`, `MIRROR_NOT_CONFIGURED`, `UNSUPPORTED_MIRROR`,
  * `DECK_NOT_APPROVED`, `UNRESOLVED_CELL`, `FABRIC_TOO_LARGE`, `COLOUR_LAYER_OUT_OF_RANGE`,
  * `INVALID_COLOUR_LAYER`). The stepping loop adds none.
