@@ -1,11 +1,14 @@
 /**
  * Approval requests and the audit trail (design.md, "Deck operations, edits and approval").
- * Signature stubs (task 4.2). Bodies are implemented in task 6.5.
+ * Implemented in task 6.4. The `approvals` list is append-only; no timestamp is recorded.
  */
-import { notImplemented } from "../_stub";
 import type { ActionId } from "../brand";
-import type { Result } from "../result";
-import type { ApprovalRecord, ApprovalState, Deck } from "../types";
+import type { DomainError, Result } from "../result";
+import { err, makeError, ok } from "../result";
+import { LIMITS } from "../limits";
+import { effectiveView } from "../card/card";
+import { appendEntries, checkActionIdFree, lastApprovalState, nextApprovalRecord, reportedError, usedActionIds } from "./internal";
+import type { ApprovalRecord, ApprovalState, Bit, Deck, EditEntry, InferenceEntry } from "../types";
 
 /** Explicit policy that resolves unresolved cells as "down" at approval time. */
 export interface AmbiguousAsDownPolicy {
@@ -19,14 +22,12 @@ export interface AmbiguousAsDownPolicy {
  * (`INVALID_APPROVAL_HISTORY`), not here.
  */
 export function currentApproval(deck: Deck): ApprovalState {
-  void deck;
-  return notImplemented("currentApproval");
+  return lastApprovalState(deck);
 }
 
 /** The full audit trail, in order, without timestamps. Never fails: no `Result`, no error codes. */
 export function approvalHistory(deck: Deck): readonly ApprovalRecord[] {
-  void deck;
-  return notImplemented("approvalHistory");
+  return deck.approvals;
 }
 
 /**
@@ -45,9 +46,66 @@ export function requestApproval(
   deck: Deck,
   i: { actionId: ActionId; policy?: AmbiguousAsDownPolicy },
 ): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("requestApproval");
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+
+  const unresolved: { cardIndex: number; readIndex: number }[] = [];
+  deck.cards.forEach((card, cardIndex) => {
+    card.cells.forEach((cell, readIndex) => {
+      if (effectiveView(cell).effectiveValue === undefined) unresolved.push({ cardIndex, readIndex });
+    });
+  });
+
+  if (unresolved.length > 0 && i.policy === undefined) {
+    // The report lists the first 100 cells (path `cards[i].cells[j]`) and carries the true total.
+    const violations: DomainError[] = unresolved.map(({ cardIndex, readIndex }) => {
+      const cardId = deck.cards[cardIndex]?.cardId ?? "";
+      return makeError("UNRESOLVED_CELL", `Card "${cardId}", readIndex ${readIndex}.`, `cards[${cardIndex}].cells[${readIndex}]`);
+    });
+    return err(
+      reportedError(
+        "UNRESOLVED_CELLS",
+        violations,
+        `${unresolved.length} unresolved cell(s); listing up to ${LIMITS.maxViolations}.`,
+      ),
+    );
+  }
+
+  const updates: { cardIndex: number; readIndex: number; entry: EditEntry }[] = [];
+  if (i.policy !== undefined && unresolved.length > 0) {
+    const used = usedActionIds(deck);
+    const derivedSeen = new Set<string>();
+    let sequence = deck.lastEntrySequence;
+    for (const { cardIndex, readIndex } of unresolved) {
+      const card = deck.cards[cardIndex];
+      const cell = card?.cells[readIndex];
+      if (card === undefined || cell === undefined) continue;
+      const derivedId = `${i.actionId}#${card.cardId}#${readIndex}`;
+      if (used.has(derivedId) || derivedSeen.has(derivedId) || derivedId === i.actionId) {
+        return err(makeError("DUPLICATE_ACTION_ID", `Derived policy action id "${derivedId}".`));
+      }
+      derivedSeen.add(derivedId);
+      const view = effectiveView(cell);
+      sequence += 1;
+      const entry: InferenceEntry = {
+        kind: "inference",
+        actionId: derivedId,
+        sequence,
+        // The cell had no effective value, so the Previous_Fields carry no value.
+        previous: { provenance: view.provenance, confidence: view.restorationConfidence, evidence: view.evidence },
+        value: 0 as Bit,
+        provenance: "ambiguous",
+        // Copied unchanged: a null confidence stays null; evidence is not edited (Req 5.22).
+        confidence: view.restorationConfidence,
+        evidence: view.evidence,
+        policyNote: i.policy.note,
+      };
+      updates.push({ cardIndex, readIndex, entry });
+    }
+  }
+
+  const record = nextApprovalRecord(deck, i.actionId, "approved", "approve", i.policy?.note);
+  return ok(appendEntries(deck, updates, [record]));
 }
 
 /**
@@ -56,7 +114,7 @@ export function requestApproval(
  * Errors: `DUPLICATE_ACTION_ID`.
  */
 export function revokeApproval(deck: Deck, i: { actionId: ActionId }): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("revokeApproval");
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+  return ok(appendEntries(deck, [], [nextApprovalRecord(deck, i.actionId, "unapproved", "revoke")]));
 }

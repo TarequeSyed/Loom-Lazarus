@@ -1,15 +1,34 @@
 /**
  * Deck construction and structure operations (design.md, "Deck operations, edits and approval").
- * Signature stubs (task 4.2). Bodies are implemented in task 6.4.
+ * Implemented in task 6.2.
  *
  * Structure operations keep each surviving cell byte for byte and append an `unapproved` record
  * (cause `structure`) with the supplied actionId.
  */
-import { notImplemented } from "../_stub";
 import type { ActionId } from "../brand";
 import type { MachineProfile } from "../profile/machineProfile";
 import type { Result } from "../result";
+import { err, makeError, ok } from "../result";
+import { LIMITS } from "../limits";
+import { getCell } from "../card/card";
+import { checkActionIdFree, findCardIndex, nextApprovalRecord } from "./internal";
 import type { Card, Cell, Deck } from "../types";
+
+function hasHistory(card: Card): boolean {
+  return card.cells.some((cell) => cell.history.length > 0);
+}
+
+/** A Deck with new cards and one appended `unapproved` structure record. */
+function withCards(deck: Deck, cards: readonly Card[], actionId: ActionId): Deck {
+  return {
+    schemaVersion: deck.schemaVersion,
+    profile: deck.profile,
+    cards,
+    approvals: [...deck.approvals, nextApprovalRecord(deck, actionId, "unapproved", "structure")],
+    lastEntrySequence: deck.lastEntrySequence,
+    confidenceCalibration: deck.confidenceCalibration,
+  };
+}
 
 /**
  * Create a Deck with one `unapproved` record (cause `init`, the supplied actionId, sequence 1),
@@ -21,10 +40,35 @@ import type { Card, Cell, Deck } from "../types";
  * (`DUPLICATE_ACTION_ID` does not apply: the new Deck has no history.)
  */
 export function createDeck(profile: MachineProfile, cards: readonly Card[], actionId: ActionId): Result<Deck> {
-  void profile;
-  void cards;
-  void actionId;
-  return notImplemented("createDeck");
+  if (cards.length < 1 || cards.length > LIMITS.maxCardsPerDeck) {
+    return err(makeError("DECK_SIZE_OUT_OF_RANGE", `${cards.length} cards; allowed 1 to ${LIMITS.maxCardsPerDeck}.`));
+  }
+  const ids = new Set<string>();
+  for (const card of cards) {
+    if (ids.has(card.cardId)) return err(makeError("DUPLICATE_CARD_ID", `Card "${card.cardId}".`));
+    ids.add(card.cardId);
+  }
+  for (const card of cards) {
+    if (card.cells.length !== profile.readableCount) {
+      return err(
+        makeError(
+          "CELL_COUNT_MISMATCH",
+          `Card "${card.cardId}" has ${card.cells.length} cells; the profile has ${profile.readableCount}.`,
+        ),
+      );
+    }
+  }
+  for (const card of cards) {
+    if (hasHistory(card)) return err(makeError("INVALID_EDIT_HISTORY", `Card "${card.cardId}" already has history.`));
+  }
+  return ok({
+    schemaVersion: 1,
+    profile,
+    cards: cards.slice(),
+    approvals: [{ actionId, sequence: 1, state: "unapproved", cause: "init" }],
+    lastEntrySequence: 0,
+    confidenceCalibration: "uncalibrated",
+  });
 }
 
 /**
@@ -33,10 +77,22 @@ export function createDeck(profile: MachineProfile, cards: readonly Card[], acti
  * Errors, in check order: `DUPLICATE_ACTION_ID`, `INVALID_REORDER` (unknown or repeated cardId, or not a permutation).
  */
 export function reorderCards(deck: Deck, order: readonly string[], actionId: ActionId): Result<Deck> {
-  void deck;
-  void order;
-  void actionId;
-  return notImplemented("reorderCards");
+  const free = checkActionIdFree(deck, actionId);
+  if (!free.ok) return free;
+  if (order.length !== deck.cards.length) {
+    return err(makeError("INVALID_REORDER", `${order.length} ids for ${deck.cards.length} cards.`));
+  }
+  const byId = new Map(deck.cards.map((card) => [card.cardId, card] as const));
+  const seen = new Set<string>();
+  const cards: Card[] = [];
+  for (const cardId of order) {
+    const card = byId.get(cardId);
+    if (card === undefined) return err(makeError("INVALID_REORDER", `Unknown card "${cardId}".`));
+    if (seen.has(cardId)) return err(makeError("INVALID_REORDER", `Card "${cardId}" is listed twice.`));
+    seen.add(cardId);
+    cards.push(card);
+  }
+  return ok(withCards(deck, cards, actionId));
 }
 
 /**
@@ -51,11 +107,27 @@ export function reorderCards(deck: Deck, order: readonly string[], actionId: Act
  * `DECK_SIZE_OUT_OF_RANGE` (result above 10,000 cards).
  */
 export function insertCard(deck: Deck, card: Card, at: number, actionId: ActionId): Result<Deck> {
-  void deck;
-  void card;
-  void at;
-  void actionId;
-  return notImplemented("insertCard");
+  const free = checkActionIdFree(deck, actionId);
+  if (!free.ok) return free;
+  if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at > deck.cards.length) {
+    return err(makeError("CARD_INDEX_OUT_OF_RANGE", `Insert position ${String(at)}; allowed 0 to ${deck.cards.length}.`));
+  }
+  if (card.cells.length !== deck.profile.readableCount) {
+    return err(
+      makeError(
+        "CELL_COUNT_MISMATCH",
+        `Card "${card.cardId}" has ${card.cells.length} cells; the profile has ${deck.profile.readableCount}.`,
+      ),
+    );
+  }
+  if (findCardIndex(deck, card.cardId) >= 0) return err(makeError("DUPLICATE_CARD_ID", `Card "${card.cardId}".`));
+  if (hasHistory(card)) return err(makeError("INVALID_EDIT_HISTORY", `Card "${card.cardId}" has history.`));
+  if (deck.cards.length + 1 > LIMITS.maxCardsPerDeck) {
+    return err(makeError("DECK_SIZE_OUT_OF_RANGE", `The deck would exceed ${LIMITS.maxCardsPerDeck} cards.`));
+  }
+  const cards = deck.cards.slice();
+  cards.splice(at, 0, card);
+  return ok(withCards(deck, cards, actionId));
 }
 
 /**
@@ -64,10 +136,14 @@ export function insertCard(deck: Deck, card: Card, at: number, actionId: ActionI
  * Errors, in check order: `DUPLICATE_ACTION_ID`, `UNKNOWN_CARD`, `DECK_SIZE_OUT_OF_RANGE` (removing the last card).
  */
 export function removeCard(deck: Deck, cardId: string, actionId: ActionId): Result<Deck> {
-  void deck;
-  void cardId;
-  void actionId;
-  return notImplemented("removeCard");
+  const free = checkActionIdFree(deck, actionId);
+  if (!free.ok) return free;
+  const index = findCardIndex(deck, cardId);
+  if (index < 0) return err(makeError("UNKNOWN_CARD", `Card "${cardId}".`));
+  if (deck.cards.length <= 1) return err(makeError("DECK_SIZE_OUT_OF_RANGE", "A deck must keep at least one card."));
+  const cards = deck.cards.slice();
+  cards.splice(index, 1);
+  return ok(withCards(deck, cards, actionId));
 }
 
 /**
@@ -85,11 +161,20 @@ export function duplicateCard(
   newCardId: string,
   actionId: ActionId,
 ): Result<Deck> {
-  void deck;
-  void cardId;
-  void newCardId;
-  void actionId;
-  return notImplemented("duplicateCard");
+  const free = checkActionIdFree(deck, actionId);
+  if (!free.ok) return free;
+  const index = findCardIndex(deck, cardId);
+  const source = deck.cards[index];
+  if (source === undefined) return err(makeError("UNKNOWN_CARD", `Card "${cardId}".`));
+  if (findCardIndex(deck, newCardId) >= 0) return err(makeError("DUPLICATE_CARD_ID", `Card "${newCardId}".`));
+  if (hasHistory(source)) return err(makeError("INVALID_EDIT_HISTORY", `Card "${cardId}" has history.`));
+  if (deck.cards.length + 1 > LIMITS.maxCardsPerDeck) {
+    return err(makeError("DECK_SIZE_OUT_OF_RANGE", `The deck would exceed ${LIMITS.maxCardsPerDeck} cards.`));
+  }
+  const copy: Card = { schemaVersion: source.schemaVersion, cardId: newCardId, cells: source.cells };
+  const cards = deck.cards.slice();
+  cards.splice(index + 1, 0, copy);
+  return ok(withCards(deck, cards, actionId));
 }
 
 /**
@@ -98,8 +183,5 @@ export function duplicateCard(
  * Errors, in check order: `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`.
  */
 export function getCellByCardAndIndex(deck: Deck, cardId: string, readIndex: number): Result<Cell> {
-  void deck;
-  void cardId;
-  void readIndex;
-  return notImplemented("getCellByCardAndIndex");
+  return getCell(deck, cardId, readIndex);
 }
