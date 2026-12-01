@@ -1,11 +1,35 @@
 /**
  * Auditable cell edits: user edit, undo, inference, withdrawal (design.md, "Deck operations, edits and approval").
- * Signature stubs (task 4.2). Bodies are implemented in tasks 6.2 and 6.3.
+ * Implemented in task 6.3. Every operation appends; no entry is ever removed or modified.
  */
-import { notImplemented } from "../_stub";
 import type { ActionId } from "../brand";
 import type { Result } from "../result";
-import type { Bit, Cell, Deck, Evidence, InferenceEntry, UserEditEntry } from "../types";
+import { err, makeError, ok } from "../result";
+import { LIMITS } from "../limits";
+import { effectiveView } from "./card";
+import {
+  appendEntries,
+  checkActionIdFree,
+  checkEvidence,
+  hasText,
+  isUnitInterval,
+  lastApprovalState,
+  locateCell,
+  nextApprovalRecord,
+} from "../deck/internal";
+import type {
+  ApprovalRecord,
+  Bit,
+  Cell,
+  Deck,
+  EffectiveView,
+  Evidence,
+  InferenceEntry,
+  PreviousFields,
+  UndoEntry,
+  UserEditEntry,
+  WithdrawalEntry,
+} from "../types";
 
 export interface UserEditInput {
   cardId: string;
@@ -13,6 +37,16 @@ export interface UserEditInput {
   value: Bit;
   editNote: string;
   actionId: ActionId;
+}
+
+function previousFieldsOf(view: EffectiveView): PreviousFields {
+  const fields: { value?: Bit; provenance: PreviousFields["provenance"]; confidence: number | null; evidence: Evidence } = {
+    provenance: view.provenance,
+    confidence: view.restorationConfidence,
+    evidence: view.evidence,
+  };
+  if (view.effectiveValue !== undefined) fields.value = view.effectiveValue;
+  return fields;
 }
 
 /**
@@ -23,9 +57,31 @@ export interface UserEditInput {
  * `EDIT_NOTE_REQUIRED` (empty note), `EVIDENCE_TOO_LONG` (note over 1,000 characters).
  */
 export function userEdit(deck: Deck, i: UserEditInput): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("userEdit");
+  const located = locateCell(deck, i.cardId, i.readIndex);
+  if (!located.ok) return located;
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+  if (!hasText(i.editNote)) return err(makeError("EDIT_NOTE_REQUIRED"));
+  if (i.editNote.length > LIMITS.maxEditNoteChars) {
+    return err(makeError("EVIDENCE_TOO_LONG", `Edit note has ${i.editNote.length} characters, limit ${LIMITS.maxEditNoteChars}.`));
+  }
+  const view = effectiveView(located.value.cell);
+  const approvalBefore = lastApprovalState(deck);
+  const base = {
+    kind: "user-edit" as const,
+    actionId: i.actionId,
+    sequence: deck.lastEntrySequence + 1,
+    previousProvenance: view.provenance,
+    newValue: i.value,
+    editNote: i.editNote,
+    approvalBefore,
+  };
+  const entry: UserEditEntry = view.effectiveValue === undefined ? base : { ...base, previousValue: view.effectiveValue };
+  const approvals: ApprovalRecord[] =
+    approvalBefore === "approved" ? [nextApprovalRecord(deck, i.actionId, "unapproved", "edit")] : [];
+  return ok(
+    appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], approvals),
+  );
 }
 
 /**
@@ -39,9 +95,31 @@ export function undoEdit(
   deck: Deck,
   i: { cardId: string; readIndex: number; actionId: ActionId },
 ): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("undoEdit");
+  const located = locateCell(deck, i.cardId, i.readIndex);
+  if (!located.ok) return located;
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+  const history = located.value.cell.history;
+  const latest = history[history.length - 1];
+  // The latest entry must itself be a user edit; any later entry (undo, inference, withdrawal) means nothing to undo.
+  if (latest === undefined || latest.kind !== "user-edit") {
+    return err(makeError("NOTHING_TO_UNDO", `Card "${i.cardId}", readIndex ${i.readIndex}.`));
+  }
+  const base = {
+    kind: "undo" as const,
+    actionId: i.actionId,
+    sequence: deck.lastEntrySequence + 1,
+    reverses: latest.actionId,
+    restoredProvenance: latest.previousProvenance,
+  };
+  const entry: UndoEntry = latest.previousValue === undefined ? base : { ...base, restoredValue: latest.previousValue };
+  const approvals: ApprovalRecord[] =
+    lastApprovalState(deck) !== latest.approvalBefore
+      ? [nextApprovalRecord(deck, i.actionId, latest.approvalBefore, "undo")]
+      : [];
+  return ok(
+    appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], approvals),
+  );
 }
 
 /**
@@ -57,6 +135,8 @@ export interface InferenceInput {
   confidence: number;
   evidence: Evidence;
 }
+
+const PROVENANCES: readonly string[] = ["observed", "repeat-inferred", "symmetry-inferred", "ambiguous", "user-edited"];
 
 /**
  * Append an `inference` entry whose `previous` field holds the view before the call (including a `null`
@@ -77,9 +157,52 @@ export interface InferenceInput {
  * cell).
  */
 export function setInferred(deck: Deck, i: InferenceInput): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("setInferred");
+  const located = locateCell(deck, i.cardId, i.readIndex);
+  if (!located.ok) return located;
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+
+  const provenance = i.provenance;
+  if (provenance === "observed") return err(makeError("INFERENCE_CANNOT_BE_OBSERVED"));
+  if (!PROVENANCES.includes(provenance) || provenance === "user-edited") {
+    return err(makeError("INVALID_PROVENANCE", `"${String(provenance)}" is not an inference provenance.`));
+  }
+  const value: unknown = i.value;
+  if (value !== undefined && value !== 0 && value !== 1) {
+    return err(makeError("INVALID_PROVENANCE", `Value ${String(value)} is not 0 or 1.`));
+  }
+  if ((provenance === "repeat-inferred" || provenance === "symmetry-inferred") && value === undefined) {
+    return err(makeError("INVALID_PROVENANCE", `${provenance} requires a value.`));
+  }
+  if (provenance === "ambiguous" && value !== undefined) {
+    return err(makeError("INVALID_PROVENANCE", "An ambiguous inference cannot carry a value."));
+  }
+  const evidenceCheck = checkEvidence(i.evidence, true);
+  if (!evidenceCheck.ok) return evidenceCheck;
+  const confidence: unknown = i.confidence;
+  if (!isUnitInterval(confidence)) {
+    return err(makeError("PROBABILITY_OUT_OF_RANGE", `Confidence ${String(confidence)} is not a finite number in [0, 1].`));
+  }
+
+  const view = effectiveView(located.value.cell);
+  if (view.provenance === "observed") {
+    return err(makeError("OBSERVED_CELL_PROTECTED", `Card "${i.cardId}", readIndex ${i.readIndex}.`));
+  }
+  if (view.provenance === "user-edited") {
+    return err(makeError("INVALID_EDIT", `A user edit protects card "${i.cardId}", readIndex ${i.readIndex}.`));
+  }
+
+  const base = {
+    kind: "inference" as const,
+    actionId: i.actionId,
+    sequence: deck.lastEntrySequence + 1,
+    previous: previousFieldsOf(view),
+    provenance: provenance as InferenceEntry["provenance"],
+    confidence,
+    evidence: { text: i.evidence.text, refs: i.evidence.refs.slice() },
+  };
+  const entry: InferenceEntry = value === undefined ? base : { ...base, value: value as Bit };
+  return ok(appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], []));
 }
 
 export interface WithdrawalInput {
@@ -99,9 +222,29 @@ export interface WithdrawalInput {
  * `NOTHING_TO_WITHDRAW` (no Live_Entry, or the latest Live_Entry is not an `inference`).
  */
 export function withdrawInference(deck: Deck, i: WithdrawalInput): Result<Deck> {
-  void deck;
-  void i;
-  return notImplemented("withdrawInference");
+  const located = locateCell(deck, i.cardId, i.readIndex);
+  if (!located.ok) return located;
+  const free = checkActionIdFree(deck, i.actionId);
+  if (!free.ok) return free;
+  const live = latestLiveEntry(located.value.cell);
+  if (live !== undefined && live.kind === "user-edit") {
+    return err(makeError("INVALID_EDIT", `A user edit protects card "${i.cardId}", readIndex ${i.readIndex}.`));
+  }
+  if (live === undefined) {
+    return err(makeError("NOTHING_TO_WITHDRAW", `Card "${i.cardId}", readIndex ${i.readIndex}.`));
+  }
+  const entry: WithdrawalEntry = {
+    kind: "withdrawal",
+    actionId: i.actionId,
+    sequence: deck.lastEntrySequence + 1,
+    reverses: live.actionId,
+    restored: live.previous,
+  };
+  const approvals: ApprovalRecord[] =
+    lastApprovalState(deck) === "approved" ? [nextApprovalRecord(deck, i.actionId, "unapproved", "withdrawal")] : [];
+  return ok(
+    appendEntries(deck, [{ cardIndex: located.value.cardIndex, readIndex: located.value.readIndex, entry }], approvals),
+  );
 }
 
 /**
@@ -110,6 +253,20 @@ export function withdrawInference(deck: Deck, i: WithdrawalInput): Result<Deck> 
  * Live_Entries. Never fails.
  */
 export function latestLiveEntry(cell: Cell): UserEditEntry | InferenceEntry | undefined {
-  void cell;
-  return notImplemented("latestLiveEntry");
+  const undone = new Set<string>();
+  const withdrawn = new Set<string>();
+  for (const entry of cell.history) {
+    if (entry.kind === "undo") undone.add(entry.reverses);
+    else if (entry.kind === "withdrawal") withdrawn.add(entry.reverses);
+  }
+  let latest: UserEditEntry | InferenceEntry | undefined;
+  for (const entry of cell.history) {
+    const live =
+      (entry.kind === "user-edit" && !undone.has(entry.actionId)) ||
+      (entry.kind === "inference" && !withdrawn.has(entry.actionId));
+    if (live && (latest === undefined || entry.sequence > latest.sequence)) {
+      latest = entry as UserEditEntry | InferenceEntry;
+    }
+  }
+  return latest;
 }
