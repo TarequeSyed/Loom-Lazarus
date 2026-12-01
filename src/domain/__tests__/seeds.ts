@@ -36,6 +36,8 @@ export const SEED_AUX_DECK_VALIDATES = 20260191;
 export const SEED_AUX_CANONICAL = 20260192;
 /** Seeded damage function in the deriveDamagedDeck example test (core.test.ts). */
 export const SEED_AUX_DAMAGE = 20260193;
+/** Seeded truncation points in the deck JSON corruption-boundary examples (deckJson.test.ts, task 8.4). */
+export const SEED_AUX_TRUNCATION = 20260194;
 
 export const ALL_SEEDS: readonly number[] = [
   SEED_P1,

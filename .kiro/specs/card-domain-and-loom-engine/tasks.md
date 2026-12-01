@@ -310,7 +310,7 @@ Conventions for every task:
     - Files owned: `deck/deck.ts`, `deck/approval.ts`, `io/serialize.ts`, `loom/simulation.ts`, `loom/interpreter.ts`, `svg/exportSvg.ts`, the task 6 test files, `generators/deck.ts`, `surface.snapshot.json`.
     - _Requirements: 5.10, 5.43, 5.44, 6.16, 6.17, 7.18, 8.19, 11.12, 12.14, 13.31_
 
-- [ ] 7. Checkpoint - Core deck work merged
+- [x] 7. Checkpoint - Core deck work merged
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Deck JSON import and export (Crew-delegable, Group B)

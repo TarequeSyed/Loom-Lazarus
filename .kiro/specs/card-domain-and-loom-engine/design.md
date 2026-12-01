@@ -1162,7 +1162,10 @@ Each property is `fc.assert(fc.property(...), { seed, numRuns })`. A property ma
 | 20260191 | Generator self-check: `arbDeck` always validates |
 | 20260192 | Canonical writer: `null` versus `0` and trailing-newline auxiliary property |
 | 20260193 | `SEED_AUX_DAMAGE`: seeded damage function in the `deriveDamagedDeck` example test (`core.test.ts`) |
-| 20260194 to 20260199 | Reserved for further auxiliary tests; each use is added to this table | Generators are defined in `src/domain/__tests__/generators.ts`.
+| 20260194 | `SEED_AUX_TRUNCATION`: seeded truncation points in the deck JSON corruption-boundary examples (`deckJson.test.ts`, task 8.4) |
+| 20260195 to 20260199 | Reserved for further auxiliary tests; each use is added to this table |
+
+Generators are defined in `src/domain/__tests__/generators.ts`.
 
 | Property | Seed | numRuns | Generator precondition (stated in a comment beside the test) |
 |----------|------|---------|-----------------------------------------------------------|
