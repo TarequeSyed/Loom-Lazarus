@@ -445,7 +445,7 @@ Conventions for every task:
     - `docs/domain-assumptions.md`: table of A1 to A11 with working value, basis, where the code depends on it, the paper page or figure still to be recorded, and the correction path (profile data only). State that the Garín5 dataset licence (A10) is unchecked and no samples are redistributed. Include the open confirmations Q1 to Q5 from the design.
     - _Requirements: 2.3, 2.7, 2.9, 3.3, 4.8, 14.12_
 
-- [ ] 13. Checkpoint - Group B merged
+- [x] 13. Checkpoint - Group B merged
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 14. Session log and deterministic replay (Crew-delegable, Group C)
