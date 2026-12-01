@@ -1453,7 +1453,8 @@ Only genuinely open items remain. The earlier questions on the fabric cap, undo 
 | 15.20 | Input log unmodified; P18 |
 | 16.1, 16.2 | `ERROR_CODES`, `ERROR_MESSAGES`; registry table (including `OBSERVED_CELL_PROTECTED`, `DECK_APPROVED`) |
 | 5.40 | `DECK_APPROVED` in the `setInferred` check order and S-8 row; P9 |
-| 5.14, 5.41, 5.42 | Narrowed undo approval rule in the `undoEdit` behaviour text; P7, P8, P10, P26 |
+| 5.14, 5.41, 5.42, 5.45 | Narrowed undo approval rule, restored only over a valid Deck, in the `undoEdit` behaviour text; P7, P8, P10, P26 |
+| 13.32 | Regression example `safeguards.test.ts` (R3-1) |
 | 13.30 | Example tests in `core.test.ts`; approved-deck validity assertion in P8, P10, P26 |
 | 16.3 | No partial results, inputs unchanged; P6, P9, P20 |
 | 16.4, 16.5 | Registry and document sync test; one example per code |
@@ -1559,3 +1560,6 @@ Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r2.md`. R2-2: the `re
 
 Source: `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md`. R3-1: the `undoEdit` behaviour text adds the validation condition (Req 5.45). NB-1 and NB-2: the `createDeck`, `insertCard` and `create` paragraphs now name `INVALID_DECK` and say fresh validation comes first. No signature change.
 
+### Freeze record (interface 1.2.0)
+
+Round 4 (`docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r4.md`, independent Kiro Crew worker) returned VERDICT: PASS. Its text-only notes F-3 and F-4 were applied before tagging (Req 5.14, 5.42 and 8.8 cross-references; Req 13.32). The interface is frozen as tag `domain-freeze-1.2.0`; from here a signature change needs a spec update and a new review.

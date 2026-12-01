@@ -304,7 +304,7 @@ Conventions for every task:
     - This changes the frozen interface (tag `domain-freeze-1.1.0`): an independent review must PASS before the interface is re-frozen as 1.2.0.
     - Files owned: `result.ts`, `card/edit.ts`, `index.ts`, `src/domain/__tests__/surface.snapshot.json`, `src/domain/__tests__/core.test.ts`.
     - _Requirements: 5.14, 5.40, 5.41, 5.42, 12.6, 13.30, 16.1_
-  - [ ] 6.20 Apply the review 1.2.0 resolutions
+  - [x] 6.20 Apply the review 1.2.0 resolutions
     - `removeCard` refuses a card with history (`INVALID_EDIT_HISTORY`); `requestApproval` checks the policy note (`EDIT_NOTE_REQUIRED`, `EVIDENCE_TOO_LONG`) and validates the Deck before appending `approved` (`INVALID_DECK`); `createDeck` and `insertCard` validate their result (`INVALID_DECK`); these and the loom and SVG entry points return `ReportedError` (stub signatures and TSDoc for `create`, `runToEnd`, `passResult`, `exportCardSvg`, `exportDeckSvg`, and `ImportedDeck.meta.approvalImported`, implemented in tasks 8, 9 and 11).
     - Strengthen the tests of Req 13.31; regenerate the surface snapshot once; run an independent Crew review; re-freeze as `domain-freeze-1.2.0` only after it passes.
     - Files owned: `deck/deck.ts`, `deck/approval.ts`, `io/serialize.ts`, `loom/simulation.ts`, `loom/interpreter.ts`, `svg/exportSvg.ts`, the task 6 test files, `generators/deck.ts`, `surface.snapshot.json`.

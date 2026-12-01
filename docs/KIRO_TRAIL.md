@@ -207,3 +207,24 @@ Earlier entries that mention `docs/PLAN.md` describe the plan as it was; that fi
 - Screenshots: none
 - Commits: this entry's commit; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r3.md`
 - Decisions: Req 5.45 added (no signature change). Design text for `createDeck`, `insertCard` and `create` aligned (NB-1, NB-2). Out-of-type arguments to `userEdit` and `revokeApproval` still return unapproved Decks that fail validation (NB-4); approval refuses them, so this stays a recorded non-blocking limit. A fourth review follows before the freeze.
+
+### 2026-12-01  Correction: dates of earlier entries
+- Surface: Kiro IDE
+- Decisions: Several earlier headings carry the wrong date. Git author dates (preserved by the history rewrite) show the real dates. Earlier entries are left unchanged; this entry corrects them.
+  - "M0 scaffold, hooks, MCP configuration and domain task 1.1", "Domain tasks 1.2 ... 1.3", "Domain tasks 2.1 ... 3.3", "Domain tasks 3.4 ... 4.4" and "Kiro Crew dry run attempted from the IDE: blocked" (headed 2026-11-26): commits dated 2026-11-27.
+  - "Domain interface freeze (task 5), after three independent reviews" (headed 2026-11-26): fix and freeze commits dated 2026-11-28; review documents written between 2026-11-27 21:10 and 2026-11-28 01:12 local time (file timestamps).
+  - "Correction: history rewritten to remove private planning documents" (headed 2026-11-27): commits dated 2026-11-28.
+  - "Domain task 6 ..." and the first, second and third Kiro Crew reviews of interface 1.2.0 (headed 2026-11-27): commits dated 2026-12-01 (`69e69cd`, `513df79`, `6d1268c`, `f6248d3`).
+  - The review documents `docs/reviews/2026-11-27-g1-domain-interface-1.2.0*.md` keep their file names because the spec cites them; their date prefix is a series label. Round 4 states its real date (2026-12-01) inside the document.
+
+### 2026-12-01  Fourth independent Kiro Crew review of domain interface 1.2.0: PASS; interface re-frozen
+- Surface: Kiro Crew, one `kirocrew-worker` sub-agent (id `4cfa23efc302c347`) dispatched from the Kiro IDE session. Crew recorded 309 s elapsed, 28 turns and 8.46 credits (`state.json`, `tombstone.json`)
+- Steering: all always-included files; `restoration-principles.md`; `kiro-evidence.md`
+- Feature Spec: `card-domain-and-loom-engine`; freeze records appended to requirements and design; task 6.20 checked
+- Hooks fired: none observed for this step's edits, which a script made. The `.gitignore` check for `.kiro` was run by hand (`git check-ignore -v`, exit 1, nothing ignored). "Typecheck and test after task": not observed
+- MCP tools used: `kirocrew-core` `spawn_sub_agents`, `spawn_status`
+- Bugfix Spec: none
+- Tests: the reviewer reviewed HEAD `f6248d3` and ran a search of 80,000 attempts per run over seeds 1 to 4,000, with typed and out-of-type arguments. At HEAD: 0 approved Decks rejected by `validateDeck` and 0 approved Decks whose values differ from their last approved record (runs A to C). Control runs on `6d1268c` found 1 and 16 approved invalid Decks, all from `undoEdit`, which shows the search detects R3-1. After applying F-3 and F-4: `tsc --noEmit` clean, 26 files and 158 tests passed, surface snapshot unchanged
+- Screenshots: none
+- Commits: this entry's commit; tag `domain-freeze-1.2.0`; review document `docs/reviews/2026-11-27-g1-domain-interface-1.2.0-r4.md`
+- Decisions: VERDICT: PASS. Text-only notes applied before tagging: F-3 (Req 5.14 and 5.42 cite 5.45; Req 8.8 cites 8.19) and F-4 (new Req 13.32 for the R3-1 regression example). F-1 (validation cost on a restoring undo) and F-2 (out-of-type Action_Ids give unapproved invalid Decks, which approval refuses) are recorded non-blocking limits. A signature change from here needs a spec update and a new review.
