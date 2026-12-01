@@ -448,61 +448,61 @@ Conventions for every task:
 - [x] 13. Checkpoint - Group B merged
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. Session log and deterministic replay (Crew-delegable, Group C)
+- [x] 14. Session log and deterministic replay (Crew-delegable, Group C)
   - Dependencies: task 13 (needs deck operations, the loom simulation and Deck JSON validation). Files owned: `session/digest.ts`, `session/apply.ts`, `session/record.ts`, `session/replay.ts`, `session/serialize.ts`, `src/domain/__tests__/generators/session.ts`, and the session test files below.
-  - [ ] 14.1 Implement the state digest
+  - [x] 14.1 Implement the state digest
     - `stateDigest`: 64-bit FNV-1a over UTF-8 bytes of the canonical JSON of `{ deck, simulation? }`, the simulation's deck snapshot replaced by its own `deckDigest`; 16 lowercase hex characters; non-cryptographic. A `null` confidence is written as the literal `null` in the canonical JSON, so states differing only by `null` versus `0` have different digests.
     - _Requirements: 15.7, 15.19, 17.4_
 
-  - [ ] 14.2 Implement the action dispatcher
+  - [x] 14.2 Implement the action dispatcher
     - `applySessionAction` is the single dispatcher used by append and replay: validates each payload shape, applies the 16 action kinds through the same pure functions (`userEdit`, `undoEdit`, `setInferred`, `withdrawInference` for `withdraw-inference` using the Session_Action's `actionId`, approval, structure operations, simulation transitions), and returns `SESSION_ACTION_INVALID` for unknown kinds or bad payloads. `sim-create` snapshots the current deck; simulation actions before it fail.
     - The resulting withdrawal entry and any `withdrawal`-cause approval record are part of the state and its digest.
     - _Requirements: 15.3, 15.4, 15.5, 15.13, 15.21_
 
-  - [ ] 14.3 Implement session recording
+  - [x] 14.3 Implement session recording
     - `createSession` validates the initial deck first and starts at `actionCount` 0; `appendAction` applies via `applySessionAction`, assigns the next sequence, records the digest, and on failure returns the action's error with the log unchanged.
     - _Requirements: 15.1, 15.2, 15.4, 15.17_
 
-  - [ ] 14.4 Implement session log export and import
+  - [x] 14.4 Implement session log export and import
     - `exportSessionLog` and `importSessionLog` through the canonical writer (stable key order, no timestamps); size above 32 MiB gives `INPUT_TOO_LARGE` before parsing; `INVALID_JSON`; `INVALID_FORMAT` for unknown `format` or `digestAlgorithm`; `UNSUPPORTED_SCHEMA_VERSION`; `UNKNOWN_FIELD`.
     - _Requirements: 15.9, 15.15, 15.16, 15.18_
 
-  - [ ] 14.5 Implement `replaySession` and `replaySessionJson`
+  - [x] 14.5 Implement `replaySession` and `replaySessionJson`
     - Failure order: size, JSON, format, schema version, unknown field, `SESSION_TOO_LARGE` (above 100,000 actions), `SESSION_TRUNCATED`, `SESSION_SEQUENCE_INVALID`, initial deck validation, then per action `SESSION_ACTION_INVALID`, `SESSION_ACTION_FAILED` (with the underlying code; for `withdraw-inference` one of `UNKNOWN_CARD`, `READ_INDEX_OUT_OF_RANGE`, `DUPLICATE_ACTION_ID`, `INVALID_EDIT`, `NOTHING_TO_WITHDRAW`), `SESSION_DIGEST_MISMATCH`. Returns the initial state followed by one state per action, never a partial sequence, and leaves the input log unmodified. Replay is a reconstruction through the recorded actions and is not an alias of `create`; it leaves every Restoration_Confidence (including `null`) as the recorded actions left it, and the initial deck validation reports `MISSING_REQUIRED_FIELD` for a cell lacking the field.
     - _Requirements: 15.22, 17.2, 17.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 15.14, 15.15, 15.16, 15.17, 15.20, 9.13_
 
-  - [ ] 14.6 Add the session generators
+  - [x] 14.6 Add the session generators
     - `generators/session.ts` with `arbSessionActions` (a seeded sequence of up to 30 actions from the 16 kinds including `withdraw-inference`, choosing only kinds the current state accepts so recording succeeds) and `arbSessionCorruption` (enumerated corruptions each tagged with its expected code).
     - _Requirements: 13.2, 13.18, 13.19_
 
-  - [ ]* 14.7 Write property test for deterministic replay
+  - [x]* 14.7 Write property test for deterministic replay
     - **Property 18: Replay reconstructs the session deterministically**
     - **Validates: Requirements 9.13, 15.4, 15.5, 15.6, 15.7, 15.20, 13.18**
     - Seed `SEED_P18`, 100 runs. File: `src/domain/__tests__/replay.props.test.ts`.
 
-  - [ ]* 14.8 Write property test for session log round trip
+  - [x]* 14.8 Write property test for session log round trip
     - **Property 19: Session log export and import round trip**
     - **Validates: Requirements 15.1, 15.2, 15.3, 15.18**
     - Seed `SEED_P19`, 100 runs. File: `src/domain/__tests__/sessionRoundTrip.props.test.ts`.
 
-  - [ ]* 14.9 Write property test for corruption boundaries
+  - [x]* 14.9 Write property test for corruption boundaries
     - **Property 20: Corrupted, truncated and out-of-bounds input never yields a partial value**
     - **Validates: Requirements 1.4, 7.4, 7.5, 7.6, 7.7, 7.11, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 15.14, 15.15, 15.16, 16.3, 13.19**
     - Seed `SEED_P20`, 300 runs, covering Deck JSON and Session_Log truncation, seeded byte corruption and the enumerated session corruptions. File: `src/domain/__tests__/corruption.props.test.ts`.
 
-  - [ ]* 14.11 Write property test for confidence preservation across operations and replay
+  - [x]* 14.11 Write property test for confidence preservation across operations and replay
     - **Property 23: Edit, undo, approval, structure and replay preserve confidence including null**
     - **Validates: Requirements 5.8, 5.12, 5.14, 5.22, 5.24, 6.7, 17.4**
     - Seed `SEED_P23`, 150 runs, 1 to 4 cards with null-biased confidences, operation lists of 0 to 20 from edit, undo, approve (with and without policy), revoke, reorder, insert, remove and duplicate; only a successful `setInferred` (sets a number) or a successful `withdrawInference` (restores the recorded Previous_Fields value, a number or `null`) changes a confidence. The same operations recorded as a Session_Log and replayed give states with identical confidences.
     - File: `src/domain/__tests__/confidencePreserved.props.test.ts`.
 
-  - [ ]* 14.12 Write property test for session replay with withdraw-inference
+  - [x]* 14.12 Write property test for session replay with withdraw-inference
     - **Property 28: Session replay with withdraw-inference**
     - **Validates: Requirements 15.3, 15.21, 15.22, 13.24**
     - Seed `SEED_P28`, 100 runs, up to 30 seeded actions including `withdraw-inference` over 1 to 4 cards; replay twice gives byte-identical canonical JSON per state with digests equal to those recorded, and each state's Deck equals the Deck from calling `withdrawInference` directly; a seeded invalid-withdrawal variant (unknown card, out-of-range read index, reused action id, latest Live_Entry a user edit, no inference) returns `SESSION_ACTION_FAILED` with the path and underlying code and no states.
     - File: `src/domain/__tests__/replayWithdrawal.props.test.ts`.
 
-  - [ ]* 14.10 Write session unit and example tests
+  - [x]* 14.10 Write session unit and example tests
     - A log with an edit then `sim-create` replays to a state that differs from `create` of the initial deck; a flipped digest returns `SESSION_DIGEST_MISMATCH` naming that action; `INPUT_TOO_LARGE` at 32 MiB and plus one byte; 100,000 and 100,001 actions; a corrupt initial deck returns validator violations; digest algorithm name is stored.
     - A session containing `withdraw-inference` after an approval replays with the `withdrawal`-cause approval record in state and digest.
     - Files owned: `src/domain/__tests__/session.test.ts`.
@@ -519,7 +519,7 @@ Conventions for every task:
     - _Requirements: 7.12, 7.14, 13.14, 15.21, 17.7_
 
 - [ ] 16. Integration and final checks
-  - [ ]* 16.1 Write property test for bitmap round trip
+  - [x]* 16.1 Write property test for bitmap round trip
     - **Property 14: Bitmap to Deck to fabric round trip**
     - **Validates: Requirements 10.1, 10.2, 10.4, 10.5, 10.6, 10.8, 13.9**
     - Seed `SEED_P14`, 200 runs. Add `arbBitmap(readableCount)` with a malformed variant in `generators/bitmap.ts`. File: `src/domain/__tests__/bitmapRoundTrip.props.test.ts`.
@@ -541,7 +541,7 @@ Conventions for every task:
     - `src/domain/__tests__/integration.test.ts`: bitmap to deck, resolve cells, approve, record a session with edits, an inference, a withdrawal and simulation steps, export and import the session, replay it, run the loom with each mapping and mirror option, export deck JSON and SVG, and assert the results agree with the recorded states.
     - _Requirements: 7.3, 8.15, 10.8, 11.8, 15.5, 15.6_
 
-  - [ ]* 16.6 Write property test for interpreter and SVG ignoring confidence
+  - [x]* 16.6 Write property test for interpreter and SVG ignoring confidence
     - **Property 24: Interpreter and SVG ignore confidence**
     - **Validates: Requirements 17.5**
     - Seed `SEED_P24`, 100 runs, `arbApprovedDeck` with 1 to 8 cards and a second deck equal except for a seeded rewrite of confidences from `null` and [0, 1]; `runToEnd` output and both SVG exports must be byte-identical. Runs after tasks 9 and 11 are merged.

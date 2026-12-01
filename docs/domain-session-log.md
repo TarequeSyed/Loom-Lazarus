@@ -2,7 +2,9 @@
 
 **Status:** recording, replay, the digest and the session serializer are implemented (task 14, interface 1.2.0) and tested by Properties 18, 19, 20, 23 and 28 and `src/domain/__tests__/session.test.ts`.
 
-**Limit:** the initial deck carries no digest. Replay validates it, and a change to it normally shows up as a digest mismatch at the first action that depends on it. A change that no action depends on (for example on a card the first action removes), or any change in a log with no actions, is not detected.
+**Limits:** the digest caches the canonical text of each Deck object and assumes Decks are never mutated (the types are readonly; the validator and profile caches make the same assumption). A Deck changed in place through a cast keeps its old digest; replay then reports `SESSION_DIGEST_MISMATCH`. An approved record already present in a valid initial deck is accepted, as for imported Deck JSON (Req 7.18): it is not evidence of review in this session.
+
+The initial deck carries no digest. Replay validates it, and a change to it normally shows up as a digest mismatch at the first action that depends on it. A change that no action depends on (for example on a card the first action removes), or any change in a log with no actions, is not detected.
 
 Interface version 1.2.0. A session log records the actions that took a deck from its initial state to its current state. Replaying the log with the same pure functions gives the same states.
 

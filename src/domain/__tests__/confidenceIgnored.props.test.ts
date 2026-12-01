@@ -67,7 +67,8 @@ const arbCase = arbApprovedRun(1, 8).chain(({ deck, cfg }) =>
 describe("Property 24: interpreter and SVG ignore confidence", () => {
   // Precondition: an approved Deck of 1 to 8 cards on a profile of up to 6 x 6 positions with history built by public
   // operations (arbApprovedRun), a valid LoomConfiguration, and a second Deck equal to it except that every confidence
-  // (initial, inference, previous, restored) is rewritten from null and [0, 1], with histories kept valid.
+  // (initial, inference, previous, restored) is rewritten from null and [0, 1], with histories kept valid. Exception:
+  // the validator allows a null inference confidence only with a policy note, so a drawn null there becomes 0.5.
   // Seed SEED_P24, 100 runs.
   it("runToEnd output and both SVG exports are byte-identical for decks that differ only in confidence", () => {
     let rewrittenDiffers = 0;

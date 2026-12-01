@@ -429,7 +429,7 @@ describe("replaySession examples", () => {
     expect(code(replaySessionJson(JSON.stringify(corrupt)))).toBe("INVALID_DECK");
   });
 
-  it("an approval record in the initial Deck is not evidence of review: it cannot be forged around the validator", () => {
+  it("an approved record forged into the initial Deck of an unresolved deck is refused by validation (Req 7.18)", () => {
     const unresolved = deckOf([[1, undefined, 0]]);
     const forged = structuredClone(unresolved) as unknown as { approvals: unknown[] };
     forged.approvals.push({ actionId: "forged", sequence: 2, state: "approved", cause: "approve" });
